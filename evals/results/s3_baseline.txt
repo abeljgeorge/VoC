@@ -1,0 +1,51 @@
+# Stage 3 baseline - multilingual-e5-small + BERTopic (min_cluster=5) + phi4-mini naming, untuned
+# Captured: first run over 202 stage-2 pain points (run 2a885fa3d821, 142 s)
+# Headline: 16 themes vs 8 planted | purity 0.750 | completeness 0.564 | ARI 0.401 | NMI 0.645
+# Known weaknesses: over-splits at sub-issue grain; T01+T02 billing merged into one 41-item theme;
+#   T08 personalization absorbed into food tracking; one mixed "auto-renewal" junk theme
+# Raw scorecard below (regenerate with: python -m evals.eval_s3)
+
+========================================================================
+STAGE 3 EVAL - theme clustering
+========================================================================
+pain points in themes : 202  (scored 188, unmapped 14)
+themes found          : 16   planted: 8
+purity                : 0.750
+completeness          : 0.564
+ARI / NMI             : 0.401 / 0.645
+planted themes with no theme of their own: T08 (Diet plan does not fit my needs)
+
+size  purity  majority label
+  41    0.49  T02      Unexpected recurring charges after cancellation
+                      T02:20, T01:16, (none):2, T07:2, T04:1
+  26    0.96  T04      Syncing issues with wearable devices
+                      T04:25, (none):1
+  16    0.56  T03      Inaccurate South Indian Meal Tracking
+                      T03:9, T08:7
+  14    0.71  T06      Frequent logouts
+                      T06:10, T03:2, (none):2
+  13    0.85  T07      Delayed Coaching Responses
+                      T07:11, T05:2
+  10    0.30  (none)   Auto-renewal and Notification Issues
+                      (none):3, T01:2, T06:2, T04:2, T03:1
+  10    0.90  T02      Refund issues for unused plans
+                      T02:9, T01:1
+   9    1.00  T01      Unexpected final charges
+                      T01:9
+   9    0.78  T03      Barcode Scan Issues
+                      T03:7, (none):2
+   9    0.44  T06      App Stability Issues
+                      T06:4, T05:2, T04:1, T02:1, (none):1
+   9    0.67  T03      Daily Macros Misalignment
+                      T03:6, T04:3
+   9    0.89  T05      Long and Complex Setup
+                      T05:8, T04:1
+   8    0.38  T05      Weight Goal Setting Issues
+                      T05:3, T03:3, (none):2
+   7    1.00  T04      Double counted steps
+                      T04:7
+   6    0.83  T05      Paywall after signup
+                      T05:5, (none):1
+   6    1.00  T01      Billing discrepancies
+                      T01:6
+========================================================================

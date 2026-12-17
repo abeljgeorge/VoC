@@ -20,7 +20,7 @@ import uuid
 from typing import Protocol
 
 from . import db, models
-from .stages import s0_ingest, s1_clean, s2_extract
+from .stages import s0_ingest, s1_clean, s2_extract, s3_themes
 
 
 class Stage(Protocol):
@@ -33,8 +33,8 @@ class Stage(Protocol):
 
 
 # Register stages here. Order does not matter — DEPS define execution order.
-# Later stages (s2_extract ... s7_critic) slot in as their modules land.
-REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract]  # type: ignore[list-item]
+# Later stages (s4_evidence ... s7_critic) slot in as their modules land.
+REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes]  # type: ignore[list-item]
 
 
 # --- Graph building ---------------------------------------------------------
@@ -94,7 +94,7 @@ def run_pipeline(conn, *, target: str | None = None, run_id: str | None = None) 
         name = stage.STAGE
         ihash = stage.input_hash(conn)
 
-        if db.cache_hit(conn, name, ihash):
+        if db.cache_hit(conn, name, ihash, deps=stage.DEPS):
             print(f"[{name}] cache hit ({ihash[:10]}) - skipped")
             db.log_run(conn, run_id=run_id, stage=name, input_hash=ihash,
                        status="skipped_cache")

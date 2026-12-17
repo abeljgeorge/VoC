@@ -39,7 +39,10 @@ def input_hash(conn: sqlite3.Connection) -> str:
 
 def run(conn: sqlite3.Connection) -> dict:
     rows = _rows(conn)
-    conn.execute("DELETE FROM pain_points")  # idempotent rebuild
+    # Idempotent rebuild. theme_members references pain_points (FK), so clear it
+    # first; stage 3 recomputes because this stage is now newer (db.cache_hit).
+    conn.execute("DELETE FROM theme_members")
+    conn.execute("DELETE FROM pain_points")
 
     n_points = 0
     n_fail = 0

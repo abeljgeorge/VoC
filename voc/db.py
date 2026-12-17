@@ -146,13 +146,32 @@ def digest_rows(rows: Iterable[tuple]) -> str:
     return content_hash(*acc)
 
 
-def cache_hit(conn: sqlite3.Connection, stage: str, input_hash: str) -> bool:
-    """True if this stage already succeeded on this exact input (I5)."""
+def cache_hit(
+    conn: sqlite3.Connection, stage: str, input_hash: str, deps: Iterable[str] = ()
+) -> bool:
+    """True if this stage already succeeded on this exact input (I5) AND no
+    dependency has recomputed since (make-style freshness).
+
+    The second condition matters because stages rebuild their tables by
+    delete-then-insert, and an upstream rebuild must clear downstream rows that
+    reference it (foreign keys). If the upstream output came out identical, the
+    downstream input_hash would be unchanged and a hash-only check would skip
+    the stage, leaving its table empty. rowid order is used, not created_at,
+    because two stages can finish within the same second.
+    """
     row = conn.execute(
-        "SELECT 1 FROM run_log WHERE stage=? AND input_hash=? AND status='ok' LIMIT 1",
+        "SELECT MAX(rowid) AS r FROM run_log WHERE stage=? AND input_hash=? AND status='ok'",
         (stage, input_hash),
     ).fetchone()
-    return row is not None
+    if row["r"] is None:
+        return False
+    for dep in deps:
+        dep_row = conn.execute(
+            "SELECT MAX(rowid) AS r FROM run_log WHERE stage=? AND status='ok'", (dep,)
+        ).fetchone()
+        if dep_row["r"] is not None and dep_row["r"] > row["r"]:
+            return False
+    return True
 
 
 def log_run(
