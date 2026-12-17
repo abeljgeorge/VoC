@@ -23,6 +23,9 @@ NEEDS_MODEL = None
 
 _WS = re.compile(r"\s+")
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+# Card numbers: 15 (Amex 4-6-5) or 16 digits, optional space/dash separators.
+# Runs before the phone pattern so a card number is never half-redacted.
+_CARD = re.compile(r"\b(?:\d[ -]?){14,15}\d\b")
 # +91 / 10-digit Indian mobile numbers, with optional spaces or dashes.
 _PHONE = re.compile(r"(?:\+?91[\s-]?)?\b\d{5}[\s-]?\d{5}\b|\b\d{10}\b")
 
@@ -107,5 +110,6 @@ def _build_redactor() -> Callable[[str], str]:
 
 def _regex_redact(text: str) -> str:
     text = _EMAIL.sub("<EMAIL>", text)
+    text = _CARD.sub("<CARD_NUMBER>", text)
     text = _PHONE.sub("<PHONE>", text)
     return text

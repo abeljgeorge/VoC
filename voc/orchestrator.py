@@ -15,12 +15,13 @@ A "stage" is any module exposing this protocol:
 """
 from __future__ import annotations
 
+import os
 import time
 import uuid
 from typing import Protocol
 
-from . import db, models
-from .stages import s0_ingest, s1_clean, s2_extract, s3_themes
+from . import config, db, domains, models
+from .stages import s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence
 
 
 class Stage(Protocol):
@@ -33,8 +34,8 @@ class Stage(Protocol):
 
 
 # Register stages here. Order does not matter — DEPS define execution order.
-# Later stages (s4_evidence ... s7_critic) slot in as their modules land.
-REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes]  # type: ignore[list-item]
+# Later stages (s5_churn ... s7_critic) slot in as their modules land.
+REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence]  # type: ignore[list-item]
 
 
 # --- Graph building ---------------------------------------------------------
@@ -122,11 +123,16 @@ def main(argv: list[str] | None = None) -> None:
     import argparse
 
     ap = argparse.ArgumentParser(description="Run the VoC pipeline.")
+    ap.add_argument("--domain", help="domain pack in voc/domains/ (default: wellness_app)")
     ap.add_argument("--target", help="run up to this stage only (e.g. s1_clean)")
     ap.add_argument("--db", help="override DB path")
     args = ap.parse_args(argv)
 
+    if args.domain:
+        os.environ["VOC_DOMAIN"] = args.domain
+    domains.active()  # fail fast on an unknown pack
     conn = db.connect(args.db)
+    print(f"domain: {config.domain_name()}  db: {args.db or config.db_path()}")
     db.init_db(conn)
     try:
         run_pipeline(conn, target=args.target)

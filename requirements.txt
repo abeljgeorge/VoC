@@ -25,6 +25,9 @@ faster-whisper>=1.1      # interview transcription
 pytesseract>=0.3.13      # screenshot OCR (needs Tesseract binary installed separately)
 pillow>=11.0             # image loading for OCR
 
+# ---- Tier 4b: public-data connectors (voc/connectors) ----
+pypdf>=5.0               # FOS decision PDFs -> text
+
 # ---- Tier 5: cloud recommender + critic (stages 6-7) ----
 groq>=0.13               # recommender
 google-genai>=0.3        # critic (Gemini)

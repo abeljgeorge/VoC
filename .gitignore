@@ -27,3 +27,6 @@ Thumbs.db
 .idea/
 *.db-shm
 *.db-wal
+
+# Raw public data from `python -m voc.collect`
+raw/

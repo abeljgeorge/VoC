@@ -19,9 +19,8 @@ from __future__ import annotations
 import os
 import sqlite3
 from collections import Counter
-from pathlib import Path
 
-from .. import config, db, llm, models
+from .. import config, db, domains, llm, models
 from ..schemas import ThemeName
 
 STAGE = "s3_themes"
@@ -36,10 +35,12 @@ SEED = 42
 N_REPRESENTATIVES = 8   # members shown to the LLM per theme
 N_KEYWORDS = 6
 
-_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "s3_name.md"
-_TEMPLATE = _PROMPT_PATH.read_text(encoding="utf-8")
-_PROMPT_VERSION = db.content_hash(_TEMPLATE)[:12]
 _PARAMS = (MIN_CLUSTER_SIZE, UMAP_NEIGHBORS, UMAP_COMPONENTS, SEED, N_REPRESENTATIVES)
+
+
+def _prompt() -> tuple[str, str]:
+    template = domains.prompt(domains.active(), "s3_name.md")
+    return template, db.content_hash(template)[:12]
 
 
 def _rows(conn: sqlite3.Connection):
@@ -50,14 +51,17 @@ def _rows(conn: sqlite3.Connection):
 
 def input_hash(conn: sqlite3.Connection) -> str:
     body = db.digest_rows((r["id"], r["issue"]) for r in _rows(conn))
-    return db.content_hash(body, _PROMPT_VERSION, config.EMBED_MODEL,
+    return db.content_hash(body, _prompt()[1], config.EMBED_MODEL,
                            llm.LOCAL_MODEL, *_PARAMS)
 
 
 def run(conn: sqlite3.Connection) -> dict:
     rows = _rows(conn)
-    # theme_evidence (stage 4) references themes, so clear it with them.
+    template, _ = _prompt()
+    # Stage 4's tables reference themes, so clear them with them.
     conn.execute("DELETE FROM theme_evidence")
+    conn.execute("DELETE FROM theme_breakdown")
+    db.invalidate(conn, "s4_evidence")
     conn.execute("DELETE FROM theme_members")
     conn.execute("DELETE FROM themes")
     if not rows:
@@ -92,7 +96,7 @@ def run(conn: sqlite3.Connection) -> dict:
         area_counts = Counter(areas[i] for i in idx)
         kw = keywords.get(topic, [])[:N_KEYWORDS]
 
-        prompt = (_TEMPLATE
+        prompt = (template
                   .replace("{areas}", ", ".join(a for a, _ in area_counts.most_common()))
                   .replace("{keywords}", ", ".join(kw) or "(none)")
                   .replace("{issues}", "\n".join(f"- {r}" for r in reps)))

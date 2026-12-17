@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS items (
   created_at  TEXT,
   text        TEXT NOT NULL,
   lang        TEXT,
-  metadata    TEXT
+  metadata    TEXT,
+  company     TEXT,
+  market      TEXT,
+  url         TEXT
 );
 
 CREATE TABLE IF NOT EXISTS clean_items (
@@ -42,7 +45,8 @@ CREATE TABLE IF NOT EXISTS pain_points (
   issue        TEXT NOT NULL,
   feature_area TEXT NOT NULL,
   severity     TEXT NOT NULL,
-  quote        TEXT NOT NULL
+  quote        TEXT NOT NULL,
+  journey_stage TEXT
 );
 
 CREATE TABLE IF NOT EXISTS themes (
@@ -61,7 +65,36 @@ CREATE TABLE IF NOT EXISTS theme_evidence (
   theme_id   TEXT PRIMARY KEY REFERENCES themes(id),
   n_mentions INTEGER NOT NULL,
   n_total    INTEGER NOT NULL,
-  top_quotes TEXT NOT NULL
+  top_quotes TEXT NOT NULL,
+  weighted_score REAL,
+  low_evidence   INTEGER
+);
+
+-- Stage 4: per-theme counts along each reporting dimension (market, source,
+-- journey_stage, feature_area, severity, outcome). Distinct items, never model-authored.
+CREATE TABLE IF NOT EXISTS theme_breakdown (
+  theme_id  TEXT NOT NULL REFERENCES themes(id),
+  dimension TEXT NOT NULL,
+  value     TEXT NOT NULL,
+  n_items   INTEGER NOT NULL,
+  PRIMARY KEY (theme_id, dimension, value)
+);
+
+-- Stage 4: I2 check result per pain point (quote found verbatim in the text shown).
+CREATE TABLE IF NOT EXISTS verified_quotes (
+  pain_point_id TEXT PRIMARY KEY REFERENCES pain_points(id),
+  verified      INTEGER NOT NULL
+);
+
+-- Stage 2 per-item checkpoint: the validated model answer, committed as soon
+-- as it arrives, so an interrupted run resumes instead of starting over.
+-- key = hash(redacted text, prompt version, model); any change -> new call.
+CREATE TABLE IF NOT EXISTS s2_checkpoint (
+  item_id    TEXT NOT NULL,
+  key        TEXT NOT NULL,
+  result     TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (item_id, key)
 );
 
 CREATE TABLE IF NOT EXISTS churn_flags (
@@ -110,13 +143,31 @@ CREATE TABLE IF NOT EXISTS dead_letter (
   created_at TEXT NOT NULL
 );
 
+-- Structured public complaints with no free text (e.g. CFPB). Counted in code
+-- for volume / trend / outcome; never sent to a model.
+CREATE TABLE IF NOT EXISTS public_complaints (
+  id               TEXT PRIMARY KEY,
+  source           TEXT NOT NULL,
+  company          TEXT,
+  market           TEXT,
+  date_received    TEXT,
+  product          TEXT,
+  sub_product      TEXT,
+  issue            TEXT,
+  sub_issue        TEXT,
+  company_response TEXT,
+  timely           TEXT,
+  state            TEXT,
+  url              TEXT
+);
+
 CREATE INDEX IF NOT EXISTS ix_run_log_lookup ON run_log(stage, input_hash, status);
 """
 
 
 def connect(path: Path | str | None = None) -> sqlite3.Connection:
     """Open the pipeline DB with sensible pragmas and row access by name."""
-    path = Path(path) if path else config.DB_PATH
+    path = Path(path) if path else config.db_path()
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -127,7 +178,25 @@ def connect(path: Path | str | None = None) -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection) -> None:
     """Create all tables if absent. Safe to call every run."""
     conn.executescript(SCHEMA)
+    _migrate(conn)
     conn.commit()
+
+
+# Columns added after a DB may already exist. CREATE TABLE IF NOT EXISTS won't
+# add them to an old file, so add any that are missing (all nullable).
+_ADDED_COLUMNS = {
+    "items": ["company TEXT", "market TEXT", "url TEXT"],
+    "pain_points": ["journey_stage TEXT"],
+    "theme_evidence": ["weighted_score REAL", "low_evidence INTEGER"],
+}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in _ADDED_COLUMNS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for col in cols:
+            if col.split()[0] not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
 
 
 # --- Hashing / cache --------------------------------------------------------
@@ -149,29 +218,30 @@ def digest_rows(rows: Iterable[tuple]) -> str:
 def cache_hit(
     conn: sqlite3.Connection, stage: str, input_hash: str, deps: Iterable[str] = ()
 ) -> bool:
-    """True if this stage already succeeded on this exact input (I5) AND no
-    dependency has recomputed since (make-style freshness).
+    """True if this stage already succeeded on this exact input (I5) and that
+    success has not been invalidated since.
 
-    The second condition matters because stages rebuild their tables by
-    delete-then-insert, and an upstream rebuild must clear downstream rows that
-    reference it (foreign keys). If the upstream output came out identical, the
-    downstream input_hash would be unchanged and a hash-only check would skip
-    the stage, leaving its table empty. rowid order is used, not created_at,
-    because two stages can finish within the same second.
+    `deps` is accepted for the orchestrator's call signature but not used: an
+    upstream re-run whose output is identical leaves this stage's input_hash
+    unchanged, and that SHOULD be a cache hit (no 1-hour stage-2 rerun just
+    because ingest re-ran). The one case that breaks this — an upstream stage
+    deleting this stage's rows because of a foreign key — is handled where it
+    happens: that stage calls `invalidate()`.
     """
     row = conn.execute(
-        "SELECT MAX(rowid) AS r FROM run_log WHERE stage=? AND input_hash=? AND status='ok'",
+        "SELECT 1 FROM run_log WHERE stage=? AND input_hash=? AND status='ok' LIMIT 1",
         (stage, input_hash),
     ).fetchone()
-    if row["r"] is None:
-        return False
-    for dep in deps:
-        dep_row = conn.execute(
-            "SELECT MAX(rowid) AS r FROM run_log WHERE stage=? AND status='ok'", (dep,)
-        ).fetchone()
-        if dep_row["r"] is not None and dep_row["r"] > row["r"]:
-            return False
-    return True
+    return row is not None
+
+
+def invalidate(conn: sqlite3.Connection, stage: str) -> None:
+    """Mark a stage's successful runs stale, forcing it to recompute next time.
+    Called by a stage that deletes another stage's output rows (FK cleanup).
+    Rows are relabelled, not deleted, so the history stays auditable."""
+    conn.execute(
+        "UPDATE run_log SET status='invalidated' WHERE stage=? AND status='ok'", (stage,)
+    )
 
 
 def log_run(

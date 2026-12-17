@@ -331,3 +331,40 @@ This is the cheap version of tracing; Arize Phoenix is an optional add-on, not a
 - **Cluster granularity:** BERTopic's HDBSCAN min-cluster-size needs tuning on real data; too large merges distinct pains, too small fragments them.
 - **Critic calibration:** the critic is only trustworthy if its verdicts track your hand labels — calibrate on a sample before relying on the reject loop.
 - **Embedding upgrade trigger:** stay on multilingual-e5-small unless cluster coherence scores are weak, then try bge-m3.
+
+---
+
+## 10. Domain packs and public data (multi-company, multi-domain)
+
+The pipeline is subject-agnostic; everything that changes between subject areas is a **domain pack** (`voc/domains/<name>.py`) plus its prompts (`voc/prompts/<name>/`). Run any stage against a pack with `python -m voc.orchestrator --domain <name>`; each pack gets its own SQLite file (`voc_<name>.db`; the original wellness pack keeps `voc.db`).
+
+| Pack field | Purpose |
+|---|---|
+| `FEATURE_AREAS` | taxonomy for stage 2 (`feature_area`), key → description |
+| `JOURNEY_STAGES` | optional second tag on every pain point (`pain_points.journey_stage`) |
+| `SOURCE_WEIGHTS` | evidence confidence per source type (impact × confidence, not raw volume) |
+| `CHURN_FLAGS` | attrition signals for stage 5 |
+| `text_sources()` / `structured_sources()` | loaders that feed stage 0 |
+
+The stage-2 Pydantic contract is generated from the taxonomy (`domains.extraction_model`), so a new domain needs no schema code. `domains.prompt()` refuses an extraction prompt that doesn't name every taxonomy key, which keeps the prompt hash (part of the I5 cache key) an honest fingerprint of the taxonomy.
+
+**Cache invalidation.** A stage is skipped when its own input hash matches a successful run (I5). A stage that deletes another stage's rows because of a foreign key (stage 2 clears `theme_members`, stage 3 clears `theme_evidence`) explicitly invalidates that stage (`db.invalidate`). So re-running ingest with identical text never cascades into a re-extraction.
+
+**Collection is separate from the pipeline.** `python -m voc.collect --domain <name>` fetches public data into `raw/` (git-ignored) through polite connectors (fixed delay, backoff, cached downloads, generic User-Agent). Stage 0 reads only `raw/`, so the pipeline stays offline and reproducible, and its cache key is the data on disk.
+
+**Two kinds of public data.** Text sources become `items` and flow through the LLM stages. Structured sources with no free text (CFPB) go to `public_complaints` and are only counted in code (I1) — never sent to a model.
+
+### 10.1 First pack: `card_disputes` (American Express, US + UK)
+
+**Window: 2024-01-01 to 2026-12-31** (`DATE_FROM`/`DATE_TO`), applied in stage 0 to every source; undated rows are excluded.
+
+Taxonomy = the failure modes from the Amex dispute-experience case study (transaction clarity, fraud-vs-dispute routing, evidence traceability, status clarity, channel handoff) plus `dispute_outcome`; journey stages = the case study's five plus `outcome`.
+
+| Source | Market | Kind | Weight | Notes |
+|---|---|---|---|---|
+| FOS final decisions | UK | text | 1.0 | Keyword search only — business-name filtering is behind a reCAPTCHA and is not circumvented. Results are kept only if the listed business is Amex; the loader keeps the customer's story ("The complaint" + "What happened") and only dispute/fraud-related decisions. |
+| CFPB complaint database | US | structured | 0.6 | Narratives are no longer published (column absent from API and bulk CSV, Dec 2026). Issue, sub-issue, date, state, company response, timeliness. |
+| App Store reviews | US + UK | text | 0.3 | Public RSS exposes only the latest ~500 per market; `collect` merges so history accumulates. Filtered to dispute/fraud mentions. |
+| Reddit | US + UK | text | — | Planned; needs API credentials. |
+
+**Limits stated up front:** public complaints are a self-selected sample. Reports show share-of-voice *within* each source and evidence-weighted priority, never prevalence across the customer base. US text is thin (reviews only until Reddit lands), so US analysis leans on CFPB volumes and UK analysis on FOS text.
