@@ -12,6 +12,10 @@ refreshes the others, so labelling work is never overwritten.
 
 Column `gold_pain_points` is a JSON list of objects with the same fields as the
 stage-2 contract (issue, feature_area, journey_stage, severity, quote).
+
+The sheet holds source texts, so it is written to evals/golden/local/
+(gitignored); the public labels file is written next to it on every run
+(evals/golden/<domain>_labels.csv, no texts; D-121, evals/golden_io.py).
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from voc import db  # noqa: E402
+from evals import golden_io  # noqa: E402
 
 FIELDS = ["item_id", "source", "market", "outcome", "url", "text",
           "model_pain_points", "gold_pain_points", "reviewed", "notes"]
@@ -47,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     os.environ["VOC_DOMAIN"] = args.domain
 
-    out_path = ROOT / "evals" / "golden" / f"{args.domain}_golden.csv"
+    out_path = golden_io.local_path(args.domain)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     conn = db.connect()
@@ -123,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         by_src[r["source"]] += 1
     print(f"wrote {len(rows_out)} rows to {out_path} ({kept} reviewed rows kept)")
     print("  by source:", dict(by_src))
+    print(f"wrote public labels {golden_io.publish(args.domain)}")
     return 0
 
 

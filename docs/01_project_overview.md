@@ -121,8 +121,11 @@ voc/
 evals/
   make_golden.py                builds a hand-labelling sheet for a pack
   eval_golden.py                scores a model + prompt against the golden sheet
-  golden/card_disputes_golden.csv
-  results/                      baselines, score history, cached model answers
+  golden_io.py                  private sheet <-> public labels (D-121)
+  golden/card_disputes_labels.csv   public labels, no texts (quotes as spans)
+  golden/local/                 private labelling sheet with texts (git-ignored)
+  results/                      baselines, score history
+  results/golden_runs/          cached model answers (git-ignored: they quote texts)
 raw/                  downloaded public data (git-ignored)
 docs/                 this documentation
 ```

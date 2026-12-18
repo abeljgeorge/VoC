@@ -42,8 +42,8 @@ Next: try smaller cluster sizes and clustering within each failure mode
 Real data has no ground truth, so a labelled sample was built.
 
 - **Builder:** `evals/make_golden.py` — stratified, deterministic sample
-  (source × Ombudsman outcome; 20% app reviews) → `evals/golden/card_disputes_golden.csv`
-  with columns item_id, source, market, outcome, url, text, model_pain_points,
+  (source × Ombudsman outcome; 20% app reviews) → `evals/golden/local/card_disputes_golden.csv`
+  (private, git-ignored since D-121) with columns item_id, source, market, outcome, url, text, model_pain_points,
   gold_pain_points (pre-filled with the model's answer), reviewed, notes.
   Re-running keeps reviewed rows. Written as UTF-8 with BOM for Excel (D-075).
 - **Sample:** 50 items — 40 Ombudsman decisions, 10 app reviews.
@@ -69,10 +69,24 @@ Real data has no ground truth, so a labelled sample was built.
   50 items, so v2 scores are optimistic until a second, unseen sample is
   labelled (D-076); (3) DRN-6480063 has almost no text; its labels are guesses.
 
+- **Public vs private (D-121):** the sheet holds source texts that are not
+  ours to republish, and the repository is public. So the sheet stays on the
+  local machine, and every run of `make_golden` (or
+  `python -m evals.golden_io --domain card_disputes`) writes
+  `evals/golden/card_disputes_labels.csv`: ids, source, market, outcome, url,
+  gold pain points with each quote replaced by its character `span` in the
+  cleaned text, reviewed, notes. Without the private sheet, the eval rebuilds
+  texts and gold quotes from the local pipeline DB by item id (all 92 gold
+  quotes rebuild exactly). Differences from the private sheet:
+  `fos_DRN-6290493` (no pain points) is no longer in the DB, so n = 69; and
+  3 DB texts changed after the snapshot, so faithfulness of old saved answers
+  scores lower (0.92 vs 0.96 on the same answers). `--baseline` needs the
+  private sheet; `--labels-only` shows what a fresh clone scores.
+
 ### Scorer — `evals/eval_golden.py`
 
 Runs a model + prompt on the golden texts (a fixed snapshot, D-073), caches
-answers per (model, prompt + schema) in `evals/results/golden_runs/` (resumable;
+answers per (model, prompt + schema) in `evals/results/golden_runs/` (git-ignored, D-121; resumable;
 failed calls never cached, D-074), then scores:
 
 | Metric | Definition |

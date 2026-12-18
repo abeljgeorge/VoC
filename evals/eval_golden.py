@@ -1,17 +1,21 @@
-"""Eval — stage 2 extraction vs a domain's golden set (evals/golden/<domain>_golden.csv).
+"""Eval — stage 2 extraction vs a domain's golden set.
 
 Runs the extractor on the golden items with a chosen model and prompt, then
-scores it against `gold_pain_points`. Nothing touches the pipeline DB: texts
-come from the sheet (a fixed snapshot), and model answers are cached per
-(model, prompt) under evals/results/golden_runs/, so an interrupted run
-resumes and a finished one is free to re-score.
+scores it against `gold_pain_points`. Texts come from the private labelling
+sheet (evals/golden/local/<domain>_golden.csv, a fixed snapshot) when it
+exists; otherwise from the public labels (evals/golden/<domain>_labels.csv)
+plus the local pipeline DB, read-only (D-121, evals/golden_io.py). Model
+answers are cached per (model, prompt) under evals/results/golden_runs/
+(gitignored: they quote the texts), so an interrupted run resumes and a
+finished one is free to re-score.
 
     python -m evals.eval_golden --domain card_disputes --baseline
     python -m evals.eval_golden --domain card_disputes --model qwen3:4b
     python -m evals.eval_golden --domain card_disputes --model phi4-mini --prompt-file old.md
 
 `--baseline` scores the sheet's `model_pain_points` column (what the pipeline
-produced) without calling any model.
+produced) without calling any model; it needs the private sheet.
+`--labels-only` ignores the private sheet (checks what a fresh clone scores).
 
 Metrics (all counted in code):
   relevance      item level: does the item have >=1 pain point? P / R / F1
@@ -43,6 +47,7 @@ if str(ROOT) not in sys.path:
 
 from voc import db, domains, llm, quotes  # noqa: E402
 from voc.stages.s4_evidence import verify  # noqa: E402
+from evals import golden_io  # noqa: E402
 
 GOLDEN_DIR = ROOT / "evals" / "golden"
 RUNS_DIR = ROOT / "evals" / "results" / "golden_runs"
@@ -78,9 +83,12 @@ def match(model_pps: list[dict], gold_pps: list[dict]) -> list[tuple[dict, dict]
     return pairs
 
 
-def load_sheet(domain: str) -> list[dict]:
-    path = GOLDEN_DIR / f"{domain}_golden.csv"
-    rows = list(csv.DictReader(path.open(encoding="utf-8-sig")))
+def load_sheet(domain: str, labels_only: bool = False) -> list[dict]:
+    path = golden_io.local_path(domain)
+    if path.exists() and not labels_only:
+        rows = list(csv.DictReader(path.open(encoding="utf-8-sig")))
+    else:
+        rows = golden_io.load_labels(domain)
     return [r for r in rows if r.get("reviewed", "").strip()]
 
 
@@ -193,12 +201,14 @@ def main(argv=None) -> int:
     ap.add_argument("--label", help="row label in the results file")
     ap.add_argument("--cache-file", help="score saved answers from a golden_runs .jsonl "
                     "(no model calls); only the items in it are scored")
+    ap.add_argument("--labels-only", action="store_true",
+                    help="use the public labels + local DB even if the private sheet exists")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     os.environ["VOC_DOMAIN"] = args.domain
     pack = domains.active()
-    rows = load_sheet(args.domain)
+    rows = load_sheet(args.domain, args.labels_only)
     if not rows:
         print("no reviewed rows in the golden sheet")
         return 1
@@ -211,6 +221,8 @@ def main(argv=None) -> int:
         rows = [r for r in rows if r["item_id"] in preds]
         label = args.label or f"saved answers {Path(args.cache_file).stem}"
     elif args.baseline:
+        if any("model_pain_points" not in r for r in rows):
+            ap.error("--baseline needs the private sheet (evals/golden/local/)")
         preds = {r["item_id"]: {"pain_points": json.loads(r["model_pain_points"] or "[]")}
                  for r in rows}
         label = args.label or "baseline (pipeline output)"

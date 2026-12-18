@@ -30,3 +30,9 @@ Thumbs.db
 
 # Raw public data from `python -m voc.collect`
 raw/
+
+# Golden set: the labelling sheet and saved model answers contain source
+# texts / quotes that are not ours to republish (D-121). Public labels are
+# evals/golden/<domain>_labels.csv.
+evals/golden/local/
+evals/results/golden_runs/
