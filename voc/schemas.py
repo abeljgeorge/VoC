@@ -9,36 +9,11 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-# Closed vocabulary for feature areas. Mirrors the planted themes in the
-# synthetic data (01_themes/themes.json) plus an 'other' escape hatch.
-FeatureArea = Literal[
-    "billing",
-    "food_tracking",
-    "device_sync",
-    "onboarding",
-    "login_stability",
-    "coaching",
-    "personalization",
-    "other",
-]
+# The stage-2 extraction contract is NOT defined here: it is generated per
+# domain pack from the pack's taxonomy (voc/domains/__init__.py,
+# extraction_model), so a new company or domain needs no schema code.
 
-ChurnFlag = Literal["cancel", "refund", "competitor", "uninstall"]
-
-
-# --- Stage 2: pain-point extractor (local LLM) ------------------------------
 Severity = Literal["low", "medium", "high"]
-
-
-class PainPoint(BaseModel):
-    issue: str = Field(max_length=120, description="Short normalized problem statement.")
-    feature_area: FeatureArea
-    severity: Severity  # matches the ground-truth vocabulary; 3 buckets > 1-5 for small models
-    quote: str = Field(description="Copied verbatim from the text shown; verified in stage 4.")
-
-
-class ExtractionResult(BaseModel):
-    """Zero pain points is valid — not every item carries a complaint."""
-    pain_points: list[PainPoint] = Field(default_factory=list)
 
 
 # --- Stage 3: theme namer (local LLM) ---------------------------------------
@@ -49,7 +24,8 @@ class ThemeName(BaseModel):
 
 # --- Stage 5: churn classifier (local LLM, residual pass) -------------------
 class ChurnJudgment(BaseModel):
-    flags: list[ChurnFlag] = Field(default_factory=list)
+    # Flag names come from the active pack's CHURN_FLAGS (validated by stage 5).
+    flags: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, le=1.0)
 
 

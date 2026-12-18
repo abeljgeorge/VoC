@@ -121,10 +121,11 @@ def run(conn: sqlite3.Connection) -> dict:
 
     conn.commit()
     return {
+        "attempted": len(by_topic),       # naming calls (for the failure rate)
+        "failed": n_name_fail,            # these got a keyword label instead
         "pain_points": len(rows),
         "themes": len(by_topic),
         "outliers_reassigned": n_outliers,
-        "naming_failed": n_name_fail,
     }
 
 

@@ -1,0 +1,2 @@
+2026-12-18 12:57  clustering_synthetic         n=168  themes 11 vs 8 gold  purity 0.68  completeness 0.57  ARI 0.38  NMI 0.62  [min_cluster=5 umap_nn=10 umap_dim=5 seed=42 embed=intfloat/multilingual-e5-small] baseline, gold issues
+2026-12-18 12:57  clustering_card_disputes     n=81   themes 2 vs 7 gold  purity 0.36  completeness 0.81  ARI -0.04  NMI 0.11  [min_cluster=5 umap_nn=10 umap_dim=5 seed=42 embed=intfloat/multilingual-e5-small] baseline, gold issues

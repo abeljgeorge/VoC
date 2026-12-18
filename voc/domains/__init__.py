@@ -32,6 +32,7 @@ from .. import config
 from ..schemas import Severity
 
 _PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
+QUOTE_MAX_CHARS = 300
 
 
 @lru_cache(maxsize=None)
@@ -59,18 +60,17 @@ def prompt(pack: ModuleType, filename: str) -> str:
 
 @lru_cache(maxsize=None)
 def extraction_model(name: str) -> type[BaseModel]:
-    """The stage-2 contract for a pack. A pack may pin a static model via
-    EXTRACTION_MODEL (the wellness pack does, so its JSON schema is unchanged)."""
+    """The stage-2 contract for a pack, generated from its taxonomy."""
     pack = get(name)
-    pinned = getattr(pack, "EXTRACTION_MODEL", None)
-    if pinned is not None:
-        return pinned
 
     fields: dict = {
         "issue": (str, Field(max_length=120, description="Short normalized problem statement.")),
         "feature_area": (Literal[tuple(pack.FEATURE_AREAS)], ...),
         "severity": (Severity, ...),
-        "quote": (str, Field(description="Copied verbatim from the text shown.")),
+        # max_length is enforced by Ollama's grammar while the model writes, so
+        # a quote cannot run into a repetition loop (seen with qwen3:4b).
+        "quote": (str, Field(max_length=QUOTE_MAX_CHARS,
+                             description="Copied verbatim from the text shown.")),
     }
     if pack.JOURNEY_STAGES:
         fields["journey_stage"] = (Literal[tuple(pack.JOURNEY_STAGES)], ...)

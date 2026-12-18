@@ -37,6 +37,18 @@ class Stage(Protocol):
 # Later stages (s5_churn ... s7_critic) slot in as their modules land.
 REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence]  # type: ignore[list-item]
 
+# A stage whose per-item failure rate is above this is logged 'partial', not
+# 'ok': its output still flows downstream, but it is NOT cached, so the next
+# run re-runs it and retries only the failed items (successes are checkpointed).
+MAX_FAIL_RATE = float(os.environ.get("VOC_MAX_FAIL_RATE", "0.05"))
+
+
+def _failure_rate(stats: dict) -> tuple[int, int]:
+    """(failed, attempted) from a stage's stats; (0, 0) if it doesn't report them."""
+    failed = int(stats.get("failed", 0) or 0)
+    attempted = int(stats.get("attempted", stats.get("items", 0)) or 0)
+    return failed, attempted
+
 
 # --- Graph building ---------------------------------------------------------
 def _topo_order(stages: list[Stage]) -> list[Stage]:
@@ -78,10 +90,24 @@ def _ancestors(target: str, by_name: dict[str, Stage]) -> set[str]:
 
 
 # --- Runner -----------------------------------------------------------------
-def run_pipeline(conn, *, target: str | None = None, run_id: str | None = None) -> None:
-    """Run the graph up to and including `target` (default: everything)."""
+def run_pipeline(conn, *, target: str | None = None, run_id: str | None = None,
+                 retry_failed: bool = False) -> None:
+    """Run the graph up to and including `target` (default: everything).
+
+    retry_failed: stages with open dead letters are made stale first, so they
+    re-run and retry just the items that failed."""
     run_id = run_id or uuid.uuid4().hex[:12]
     by_name = {s.STAGE: s for s in REGISTRY}
+
+    if retry_failed:
+        open_dl = db.open_dead_letters(conn)
+        for name, n in sorted(open_dl.items()):
+            if name in by_name:
+                print(f"[{name}] retrying {n} failed item(s)")
+                db.invalidate(conn, name)
+        if not open_dl:
+            print("no failed items to retry")
+        conn.commit()
 
     stages = REGISTRY
     if target is not None:
@@ -102,14 +128,25 @@ def run_pipeline(conn, *, target: str | None = None, run_id: str | None = None) 
             continue
 
         models.ensure(stage.NEEDS_MODEL)
+        db.resolve_dead_letters(conn, name)  # this run retries them; re-failures re-open
         t0 = time.perf_counter()
         try:
             stats = stage.run(conn)
             dt = int((time.perf_counter() - t0) * 1000)
+            failed, attempted = _failure_rate(stats)
+            partial = attempted > 0 and failed / attempted > MAX_FAIL_RATE
+            status = "partial" if partial else "ok"
             db.log_run(conn, run_id=run_id, stage=name, input_hash=ihash,
-                       status="ok", model=stage.NEEDS_MODEL, latency_ms=dt)
+                       status=status, model=stage.NEEDS_MODEL, latency_ms=dt,
+                       error=(f"{failed}/{attempted} items failed" if failed else None))
             summary = ", ".join(f"{k}={v}" for k, v in stats.items())
-            print(f"[{name}] ok in {dt} ms - {summary}")
+            print(f"[{name}] {status} in {dt} ms - {summary}")
+            if partial:
+                print(f"[{name}] WARNING {failed}/{attempted} failed "
+                      f"(> {MAX_FAIL_RATE:.0%}): not cached; the next run retries them")
+            elif failed:
+                print(f"[{name}] note: {failed} item(s) dead-lettered; "
+                      f"retry with --retry-failed")
         except Exception as exc:  # stage-level failure: log and halt
             dt = int((time.perf_counter() - t0) * 1000)
             db.log_run(conn, run_id=run_id, stage=name, input_hash=ihash,
@@ -123,9 +160,11 @@ def main(argv: list[str] | None = None) -> None:
     import argparse
 
     ap = argparse.ArgumentParser(description="Run the VoC pipeline.")
-    ap.add_argument("--domain", help="domain pack in voc/domains/ (default: wellness_app)")
+    ap.add_argument("--domain", help="domain pack in voc/domains/ (default: card_disputes)")
     ap.add_argument("--target", help="run up to this stage only (e.g. s1_clean)")
     ap.add_argument("--db", help="override DB path")
+    ap.add_argument("--retry-failed", action="store_true",
+                    help="re-run stages that have dead-lettered items, retrying only those items")
     args = ap.parse_args(argv)
 
     if args.domain:
@@ -135,7 +174,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"domain: {config.domain_name()}  db: {args.db or config.db_path()}")
     db.init_db(conn)
     try:
-        run_pipeline(conn, target=args.target)
+        run_pipeline(conn, target=args.target, retry_failed=args.retry_failed)
     finally:
         models.release()  # free the last resident model's memory (I6)
         conn.close()

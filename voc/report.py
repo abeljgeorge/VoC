@@ -21,7 +21,7 @@ from . import config, db, domains
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Print the VoC evidence report.")
-    ap.add_argument("--domain", help="domain pack (default: wellness_app)")
+    ap.add_argument("--domain", help="domain pack (default: card_disputes)")
     ap.add_argument("--quotes", type=int, default=2, help="quotes per theme")
     ap.add_argument("--market", help="only items from this market, e.g. UK")
     args = ap.parse_args(argv)
@@ -87,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _journey_grid(conn, pack)
     _public_complaints(conn)
+    _complaint_stats(conn)
     print()
     return 0
 
@@ -132,6 +133,31 @@ def _public_complaints(conn) -> None:
     for r in closed:
         print(f"    {r['n']:>6}  {r['n'] / tot:5.1%}  {r['k']}")
 
+
+
+def _complaint_stats(conn) -> None:
+    """Published complaint statistics (e.g. Amex India's annual disclosure)."""
+    rows = conn.execute("""SELECT market, company, period, dimension, category, value
+                           FROM public_complaint_stats ORDER BY market, period""").fetchall()
+    if not rows:
+        return
+    by = {}
+    for r in rows:
+        by.setdefault((r["market"], r["company"], r["period"]), {}).setdefault(
+            r["dimension"], {})[r["category"]] = r["value"]
+    print("\n== Published complaint statistics (aggregates; not modelled) ==")
+    for (market, company, period), d in sorted(by.items()):
+        s = d.get("summary", {})
+        rec = s.get("received")
+        print(f"  {market} {company} {period}: {rec:,} complaints received, "
+              f"{s.get('pending_end', 0):,} open at year end")
+        for cat, v in sorted(d.get("top_category", {}).items(), key=lambda kv: -kv[1]):
+            share = f" ({v / rec:.0%})" if rec else ""
+            print(f"      {v:>7,}  {cat}{share}")
+        om = s.get("ombudsman_maintainable")
+        if om:
+            print(f"      RBI Ombudsman: {om} maintainable, {s.get('ombudsman_for_bank', 0)} "
+                  f"in the bank's favour, {s.get('ombudsman_conciliated', 0)} settled/conciliated")
 
 if __name__ == "__main__":
     raise SystemExit(main())

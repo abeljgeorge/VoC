@@ -14,7 +14,7 @@ from .http import PoliteClient
 
 FEED = "https://itunes.apple.com/{cc}/rss/customerreviews/page={page}/id={app}/sortby=mostrecent/json"
 APP_URL = "https://apps.apple.com/{cc}/app/id{app}"
-MARKETS = {"us": "US", "gb": "UK"}
+MARKETS = {"us": "US", "gb": "UK", "in": "IN"}
 
 # No bare "merchant"/"claim": on a card app those mostly mean merchant offers
 # and claiming rewards, not disputes.
@@ -38,11 +38,19 @@ def collect(apps: dict[str, int], *, delay: float = 2.0, pages: int = 10) -> dic
         path.parent.mkdir(parents=True, exist_ok=True)
         stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         before = len(stored)
+        empty_run = 0
         for page in range(1, pages + 1):
             data = json.loads(client.get(FEED.format(cc=cc, page=page, app=app)))
             entries = [e for e in data.get("feed", {}).get("entry", []) if "im:rating" in e]
             if not entries:
-                break
+                # Apple's feed sometimes returns an empty page mid-sequence
+                # (seen on page 1 for India while page 2 had 50 reviews), so
+                # only two empty pages in a row mean the end.
+                empty_run += 1
+                if empty_run >= 2:
+                    break
+                continue
+            empty_run = 0
             for e in entries:
                 rid = e["id"]["label"]
                 stored[rid] = {

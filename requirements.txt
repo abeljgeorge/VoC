@@ -20,12 +20,8 @@ ollama>=0.4              # local model client
 sentence-transformers>=3.3   # multilingual-e5-small embeddings
 bertopic>=0.17               # UMAP + HDBSCAN topic modelling (numba>=0.63 → 3.14 ok)
 
-# ---- Tier 4: audio + OCR ingest (stage 0 extensions) ----
-faster-whisper>=1.1      # interview transcription
-pytesseract>=0.3.13      # screenshot OCR (needs Tesseract binary installed separately)
-pillow>=11.0             # image loading for OCR
-
-# ---- Tier 4b: public-data connectors (voc/connectors) ----
+# ---- Tier 4: public-data connectors (voc/connectors) ----
+google-play-scraper>=1.2   # Google Play reviews (unofficial; D-097)
 pypdf>=5.0               # FOS decision PDFs -> text
 
 # ---- Tier 5: cloud recommender + critic (stages 6-7) ----

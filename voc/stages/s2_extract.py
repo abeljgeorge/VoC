@@ -1,7 +1,7 @@
 """Stage 2 — Pain-point extractor (local LLM).
 
 For each non-duplicate clean item, ask the local model for atomic pain points
-and validate them against the ExtractionResult contract. Per-item failures are
+and validate them against the pack's generated extraction contract. Per-item failures are
 dead-lettered and the batch continues (per-item failure policy, DESIGN §6.3).
 
 Checkpointing: each successful model answer is saved to `s2_checkpoint` and
@@ -10,11 +10,16 @@ A crashed or interrupted run therefore loses at most the item in flight; the
 next run reuses every saved answer and only calls the model for the rest.
 Failed items are not checkpointed, so they are retried next time.
 
+Fallback: llm.complete_ex tries the primary model, then each fallback model
+(VOC_FALLBACK_MODELS). The answering model is stored on the checkpoint and on
+each pain point (`extracted_by`), so fallback answers stay auditable.
+
 Quotes are stored as returned; stage 4 enforces verbatim-ness. The prompt shows
 the model the REDACTED text, so stored quotes are privacy-safe by construction.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from .. import db, domains, llm
@@ -40,7 +45,11 @@ def _rows(conn: sqlite3.Connection):
 def input_hash(conn: sqlite3.Connection) -> str:
     rows = _rows(conn)
     body = db.digest_rows((r["id"], r["text_redacted"]) for r in rows)
-    return db.content_hash(body, _prompt()[1], NEEDS_MODEL)
+    # The output schema is part of the contract: a change to it (e.g. a new
+    # field limit) must re-run.
+    schema = domains.extraction_model(domains.active().NAME)
+    return db.content_hash(body, _prompt()[1], NEEDS_MODEL,
+                           json.dumps(schema.model_json_schema(), sort_keys=True))
 
 
 def run(conn: sqlite3.Connection) -> dict:
@@ -56,7 +65,7 @@ def run(conn: sqlite3.Connection) -> dict:
     conn.execute("DELETE FROM pain_points")
 
     model = NEEDS_MODEL
-    n_points = n_fail = n_reused = 0
+    n_points = n_fail = n_reused = n_fallback = 0
     for row in rows:
         item_id, text = row["id"], row["text_redacted"]
         key = db.content_hash(text, version, model)
@@ -65,27 +74,31 @@ def run(conn: sqlite3.Connection) -> dict:
         ).fetchone()
         if saved is not None:
             result = schema.model_validate_json(saved["result"])
+            answered_by = saved["model"] or model
             n_reused += 1
         else:
             prompt = template.replace("{text}", text)  # NOT .format — prompt has literal braces
             try:
-                result = llm.complete(prompt, schema, route="local")
+                result, answered_by = llm.complete_ex(prompt, schema, route="local")
             except llm.LLMError as exc:
                 n_fail += 1
                 db.dead_letter(conn, stage=STAGE, item_id=item_id, payload=text[:500],
                                error=str(exc))
                 continue
+            if answered_by != model:
+                n_fallback += 1
             conn.execute(
-                "INSERT OR REPLACE INTO s2_checkpoint (item_id, key, result, created_at) "
-                "VALUES (?,?,?,?)",
-                (item_id, key, result.model_dump_json(), db._now()),
+                "INSERT OR REPLACE INTO s2_checkpoint (item_id, key, result, created_at, model) "
+                "VALUES (?,?,?,?,?)",
+                (item_id, key, result.model_dump_json(), db._now(), answered_by),
             )
 
         for pp in result.pain_points:
             conn.execute(
                 """INSERT OR REPLACE INTO pain_points
-                   (id, item_id, issue, feature_area, severity, quote, journey_stage)
-                   VALUES (?,?,?,?,?,?,?)""",
+                   (id, item_id, issue, feature_area, severity, quote, journey_stage,
+                    extracted_by)
+                   VALUES (?,?,?,?,?,?,?,?)""",
                 (
                     db.content_hash(item_id, pp.issue),
                     item_id,
@@ -94,6 +107,7 @@ def run(conn: sqlite3.Connection) -> dict:
                     pp.severity,
                     pp.quote,
                     getattr(pp, "journey_stage", None),  # only packs with stages
+                    answered_by,
                 ),
             )
             n_points += 1
@@ -107,4 +121,4 @@ def run(conn: sqlite3.Connection) -> dict:
             f"(first error in dead_letter table)"
         )
     return {"items": len(rows), "pain_points": n_points, "failed": n_fail,
-            "reused_from_checkpoint": n_reused}
+            "answered_by_fallback": n_fallback, "reused_from_checkpoint": n_reused}

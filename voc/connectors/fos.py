@@ -31,7 +31,13 @@ DEFAULT_QUERIES = ["chargeback", "section 75", "dispute", "fraud"]
 RELEVANT = re.compile(
     r"charge ?back|section 75|\bs75\b|disput|unauthori[sz]ed|fraud|scam|"
     r"didn.t (?:recogni[sz]e|authori[sz]e|make)|not recogni[sz]e|refund|"
-    r"temporary credit|merchant",
+    r"temporary credit|merchant|"
+    # Added 18 Dec (D-096): dispute cases the first filter missed.
+    r"without (?:his|her|their|my) (?:approval|consent|permission|authori[sz]ation)|"
+    r"(?:bought|purchased|paid for) (?:\w+ ){0,6}(?:using|with|on) (?:his|her|their|my) "
+    r"(?:\w+ )?(?:credit )?card|repair or replacement|"
+    r"block(?:ed|ing)? (?:his|her|their|my) (?:card|account|transactions?)|"
+    r"transactions? (?:were |was |being )?blocked",
     re.I,
 )
 _MAX_CHARS = 6000
@@ -127,14 +133,30 @@ def _pdf_text(pdf: bytes) -> str:
 
 
 # --- load (offline) ---------------------------------------------------------
-_SECTION_END = re.compile(r"(?m)^\s*(What I.ve (?:provisionally )?decided|My (?:provisional|final) decision)")
+# Where the customer's side ends and the ombudsman's reasoning begins. Headings
+# vary between decisions, so match the headings and the fixed sentences that
+# open the findings or quote a provisional decision.
+_SECTION_END = re.compile(
+    r"(?m)^\s*(?:What I.ve (?:provisionally )?decided|My (?:provisional|final) decision|(?:My|Provisional) findings)"
+    r"|I issued (?:a|my) provisional decision"
+    r"|I.ve considered all the available evidence and arguments"
+)
+
+
+def _is_intro(text: str, m: re.Match) -> bool:
+    return (m.group(0).startswith("I issued")
+            and re.search(r"(?i)\b(?:below|copy|extract)\b", text[m.end(): m.end() + 250]) is not None)
 
 
 def story(text: str) -> str:
     """'The complaint' + 'What happened': the customer's side, pre-reasoning."""
     start = text.find("The complaint")
+    if start < 0:
+        start = text.find("Complaint")   # some decisions drop the "The"
     text = text[start:] if start >= 0 else text
-    end = _SECTION_END.search(text)
+    # "I issued a provisional decision ... below is a copy" introduces the
+    # story rather than ending it, so that marker is skipped.
+    end = next((m for m in _SECTION_END.finditer(text) if not _is_intro(text, m)), None)
     body = text[: end.start()] if end else text
     # Re-flow PDF line breaks into paragraphs so quotes are matchable.
     body = re.sub(r"[ \t]+\n", "\n", body)

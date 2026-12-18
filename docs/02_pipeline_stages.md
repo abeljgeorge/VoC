@@ -1,0 +1,242 @@
+# 2. Pipeline stages
+
+The plan defines eight stages (0–7). Stages 0–4 are built; 5–7 and the
+dashboard are planned. Every built stage follows the same contract
+(`DESIGN.md` §6.2):
+
+1. compute `input_hash` over its input rows plus anything that changes its
+   output (prompt version, model, parameters);
+2. if `run_log` has an `ok` row for that hash, skip (cache hit, invariant I5);
+3. make the one model it needs resident (I6);
+4. run, writing its own tables;
+5. write a `run_log` row (status, model, latency).
+
+Per-item failures are written to `dead_letter` and the batch continues; a
+stage-level failure halts the run, and the cache makes the next run resume at
+the failed stage.
+
+```
+0 ingest ─▶ 1 clean ─┬─▶ 2 extract ─▶ 3 themes ─▶ 4 evidence ─┐
+                     │                                          ├─▶ 6 recommend ⇄ 7 critic ─▶ dashboard
+                     └─▶ 5 churn ───────────────────────────────┘
+      built: 0–4          planned: 5, 6, 7, export, dashboard
+```
+
+---
+
+## Stage 0 — Ingest (`voc/stages/s0_ingest.py`) — built
+
+**What:** loads every source of the active domain pack into SQLite.
+
+- Text sources → `items` (id, source, source_id, created_at, text, metadata,
+  company, market, url).
+- Structured sources with no free text (CFPB) → `public_complaints`. These are
+  counted in code only and never sent to a model.
+- Published statistics (optional pack hook `stats_sources()`; e.g. Amex
+  India's annual complaint disclosures) → `public_complaint_stats`, filtered
+  by period end date (D-093).
+
+**Why:** one unified table lets every later stage ignore where the feedback
+came from.
+
+**How:**
+
+- Loaders read local files only (`raw/`). Each loader has a `fingerprint()`, and the stage's cache key is
+  those fingerprints plus the pack's date window. New data on disk or a new
+  window means a re-run.
+- **Date window** (added 17 Dec, user decision "2024 to 2026, three years"): rows
+  outside `DATE_FROM`–`DATE_TO`, or with no date, are not ingested.
+- Items are **upserted**, not deleted and re-inserted, because later tables
+  point at `items` by foreign key.
+- Items no source yields any more (for example, now outside the window) are
+  removed together with their downstream rows, in foreign-key order
+  (`theme_members`, `verified_quotes`, `pain_points`, `churn_flags`,
+  `clean_items`, `items`).
+- `public_complaints` is rebuilt every run (nothing points at it).
+
+**Not built:** audio transcription (Whisper) and image OCR loaders. No Amex
+public source needs them; `models.py` keeps optional Whisper support for a
+future pack that does (D-083).
+
+**Numbers now:** Amex 191 items (165 Ombudsman decisions,
+26 app reviews) plus 4,297 CFPB rows; 4,553 rows were outside the window.
+
+---
+
+## Stage 1 — Clean (`voc/stages/s1_clean.py`) — built
+
+**What:** writes `clean_items`: de-duplicated, language-tagged, PII-redacted
+text. `text_redacted` is the only text any model ever sees (I4).
+
+**How:**
+
+- **Duplicates:** exact match after lower-casing and collapsing whitespace;
+  the first id is canonical, later copies are flagged `is_duplicate=1`.
+- **Language:** `langdetect` (seeded, deterministic).
+- **Redaction:** Microsoft Presidio if installed, otherwise a regex fallback
+  for emails, phone numbers and (added 17 Dec for Amex) **card numbers**
+  (15–16 digits with optional separators, replaced by `<CARD_NUMBER>` before
+  the phone rule so a card number is never half-redacted). Phone patterns cover
+  US, UK, India and any "+country" number; India also gets Aadhaar and PAN
+  (`<ID_NUMBER>`), applied after Presidio too (D-094, version `s1-v3`).
+
+**Deviation:** Presidio and spaCy are listed in `requirements.txt` but are not
+installed, so the **regex fallback is what actually runs** (the run log prints
+`redactor: regex fallback`). Personal names are therefore not redacted by
+code. For Amex this is low-risk because Ombudsman decisions are already
+anonymised by the publisher ("Mr B", "Ms K"), but it should be fixed before
+any non-public data is used.
+
+---
+
+## Stage 2 — Extract pain points (`voc/stages/s2_extract.py`) — built, being tuned
+
+**What:** for each non-duplicate item, the local LLM returns 0..N atomic pain
+points. Each pain point has:
+
+| Field | Meaning |
+|---|---|
+| `issue` | short normalised problem statement, max 120 chars |
+| `feature_area` | one taxonomy key (the "failure mode" for Amex) |
+| `journey_stage` | (packs with stages) where in the journey the failure happened |
+| `severity` | low / medium / high |
+| `quote` | the evidence, copied word for word from the text (max 300 chars for generated schemas) |
+
+**Why an LLM here:** reading a 2,000-character Ombudsman narrative and
+splitting it into distinct, classified pains is language understanding, not
+counting. The LLM only labels; it never counts (I1).
+
+**How:**
+
+- Prompt per pack: `voc/prompts/<pack>/s2_extract.md`. The text is inserted
+  with `str.replace("{text}", ...)`, not `.format`, because prompts contain
+  literal JSON braces.
+- Output is constrained to the Pydantic schema through Ollama structured
+  output (the JSON schema is passed as `format`, so the model can only produce
+  valid JSON in that shape). Invalid output → one retry with the validation
+  error echoed → dead-letter.
+- **Checkpointing** (added 17 Dec): each model answer is saved to
+  `s2_checkpoint` and committed before the next item, keyed by
+  hash(text, prompt version, model). An interrupted run resumes; failed items
+  are not saved, so they are retried.
+- **Cache key:** item texts + prompt version + model id, plus (for generated
+  schemas, added 18 Dec) the output schema itself.
+- Before rebuilding, the stage deletes its downstream rows (`theme_members`,
+  `verified_quotes`) and explicitly invalidates stages 3 and 4.
+
+**Amex taxonomy** (from the case study's five failure modes, plus `dispute_outcome` and `other`):
+
+| feature_area | Meaning |
+|---|---|
+| `transaction_clarity` | can't identify or understand a charge or refund on the account |
+| `fraud_routing` | a fraud / unauthorised report handled like a merchant dispute (or the reverse), teams bouncing, scam handling |
+| `evidence_traceability` | unclear what evidence is needed; evidence lost, ignored, judged insufficient; can't upload |
+| `status_clarity` | no updates, slow investigation, wrong status, temporary credit re-debited without explanation |
+| `channel_handoff` | passed between phone/chat/app/letters, callbacks not made, agents giving wrong information |
+| `dispute_outcome` | the decision itself: chargeback lost/not pursued, Section 75 declined, refund refused |
+| `other` | real dispute/fraud pain that fits none of the above |
+
+**Amex journey stages** (the case study's five plus `outcome`): `find_charge`,
+`choose_channel`, `pick_reason`, `send_evidence`, `wait_and_check`, `outcome`.
+
+**Prompt versions (Amex):**
+
+| Version | Date | Change | Why |
+|---|---|---|---|
+| v1 | 17 Dec | customer's pain with the issuer's handling, not the merchant problem; all keys listed; verbatim quotes | first version |
+| v2 | 18 Dec | explicit scope (lending, credit file, account closure, fraud markers against the customer → empty); sharper area definitions; journey stage = **where the failure happened**, a declined claim is always `outcome`; strict quote rules (same apostrophes, capitals, spelling; no procedural ombudsman sentences) | the golden-set labelling showed these exact error types (see [evals](05_evals_and_models.md)) |
+
+**Run times:** Amex 191 items in
+2 h 14 min (phi4-mini; long texts; laptop on the Power Saver plan for the
+first ~1.5 h).
+
+---
+
+## Stage 3 — Themes (`voc/stages/s3_themes.py`) — built
+
+**What:** groups pain points into themes and names each theme.
+
+**Why code clusters and the LLM only names:** clustering by an algorithm is
+reproducible and auditable; the model is used only for what it is good at
+(writing a short label and summary), and never sees or produces counts.
+
+**How:**
+
+1. Embed each pain point's `issue` with **multilingual-e5-small** (with the
+   model's required `"query: "` prefix).
+2. **BERTopic**: UMAP (10 neighbours, 5 components, min_dist 0, cosine,
+   seed 42) → HDBSCAN (min cluster size 5).
+3. HDBSCAN outliers are reassigned to the nearest theme by embedding
+   similarity, so every pain point lands in exactly one theme.
+4. Swap models (I6): unload the embedder, load the LLM. For each theme the LLM
+   sees the 8 members nearest the centroid plus 6 keywords and returns a
+   `ThemeName` (label ≤ 60 chars, summary ≤ 200 chars). If naming fails, a
+   keyword label is used and the call is dead-lettered.
+5. Theme id = hash of its member ids (stable across re-runs).
+
+All parameters are part of the cache key. Deletes `theme_evidence`,
+`theme_breakdown`, `theme_members`, `themes` before rebuilding and invalidates
+stage 4.
+
+**Results:** on the synthetic test set (removed, D-080) stage 3 over-split:
+16 themes for 8 planted, purity 0.75. Amex: 16 themes from 331 pain points in 79 s; two themes got the
+same name, and several "chargeback declined" variants should be one theme.
+
+---
+
+## Stage 4 — Evidence (`voc/stages/s4_evidence.py`) — built 17 Dec
+
+**What:** verified quotes, counts and breakdowns per theme. No model, ever.
+
+**How:**
+
+- **I2 quote check:** a pain point's quote is verified only if it appears in
+  the redacted text the model was shown. Exact substring, or equal after
+  collapsing whitespace. Result per pain point → `verified_quotes`.
+- **I1 counts** per theme → `theme_evidence`:
+  - `n_mentions`: distinct items with ≥ 1 pain point in the theme;
+  - `n_total`: distinct non-duplicate items analysed;
+  - `weighted_score`: sum over those items of the pack's source weight
+    (evidence confidence; impact × confidence instead of raw volume);
+  - `low_evidence`: 1 if no member has a verified quote (kept, flagged, nothing invented).
+- **Breakdowns** → `theme_breakdown`: distinct items per value of market,
+  source, journey stage, failure mode, severity and Ombudsman outcome.
+- **Top quotes:** up to 3 verified quotes, one per item. Members whose
+  failure mode is the theme's dominant one come first (v2 of the selection,
+  added after a mis-clustered outlier became the face of a theme in testing),
+  then by source weight, severity, readable length (40–280 chars) and id.
+
+**Results:** Amex 272/331 verified,
+59 dropped — 39 were invented by the model, 20 started word for word and then
+drifted. All 16 Amex themes had at least one verified quote.
+
+**Report:** `py -m voc.report --domain <pack>` prints themes ranked by
+weighted score with breakdowns and quotes + source links, a failure-mode ×
+journey-stage grid (distinct items with a verified pain point), and CFPB
+counts by year, sub-issue and company response.
+
+---
+
+## Stage 5 — Churn signals — planned
+
+Regex first (`method='regex'`), then the LLM only on items regex did not flag.
+For Amex the planned flags are close account, cancel card, switch issuer and
+regulator escalation; the design will need adjusting because in Ombudsman data
+"escalation to the regulator" is true of every item.
+
+## Stage 6 — Roadmap recommender — planned
+
+Cloud model (Groq). Input is a redacted JSON summary of themes, counts and
+churn flags only (I4). Every cited `theme_id` must exist.
+
+## Stage 7 — Critic — planned
+
+A different model family (Gemini) approves or rejects each recommendation with
+a reason (vague / uncited / unsupported). Rejected items loop back to stage 6
+at most twice, then go to a human review queue.
+
+## Export + dashboard — planned
+
+`export.py` writes a trimmed, read-only bundle (themes, evidence, churn
+aggregates, recommendations; no raw text) for a Streamlit dashboard on a free
+host that never calls a model.

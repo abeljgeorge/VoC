@@ -26,13 +26,28 @@ _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 # Card numbers: 15 (Amex 4-6-5) or 16 digits, optional space/dash separators.
 # Runs before the phone pattern so a card number is never half-redacted.
 _CARD = re.compile(r"\b(?:\d[ -]?){14,15}\d\b")
-# +91 / 10-digit Indian mobile numbers, with optional spaces or dashes.
-_PHONE = re.compile(r"(?:\+?91[\s-]?)?\b\d{5}[\s-]?\d{5}\b|\b\d{10}\b")
+# Phone numbers for the markets in scope (US, UK, India) plus any "+<country>" form:
+#   +44 7700 900123 / +1 (212) 555-0123 / any +CC number with separators
+#   (212) 555-0123, 212-555-0123, 212.555.0123   (US)
+#   07700 900123, 020 7946 0123                    (UK, leading 0)
+# Amounts (£10,418.18), dates and reference numbers (DRN-5417793) don't match.
+_PHONE = re.compile(
+    r"\+\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,3}\b"
+    r"|\(\d{3}\)\s?\d{3}[\s.-]\d{4}\b"
+    r"|\b\d{3}[.-]\d{3}[.-]\d{4}\b"
+    r"|\b0\d{2,4}\s\d{3,4}\s?\d{3,4}\b"
+    r"|\b0\d{10}\b"
+    r"|\b[6-9]\d{4}[\s-]?\d{5}\b"                    # India mobile: 98765 43210
+)
+# India national IDs: Aadhaar (12 digits, 4-4-4; never starts 0/1) and PAN.
+_AADHAAR = re.compile(r"\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b")
+_PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_VERSION = "s1-v3"   # bump when the redaction or dedup rules change (part of the cache key)
 
 
 def input_hash(conn: sqlite3.Connection) -> str:
     rows = conn.execute("SELECT id, text FROM items").fetchall()
-    return db.digest_rows((r["id"], r["text"]) for r in rows)
+    return db.content_hash(db.digest_rows((r["id"], r["text"]) for r in rows), _VERSION)
 
 
 def run(conn: sqlite3.Connection) -> dict:
@@ -99,7 +114,8 @@ def _build_redactor() -> Callable[[str], str]:
 
         def redact(text: str) -> str:
             results = analyzer.analyze(text=text, language="en", entities=entities)
-            return anonymizer.anonymize(text=text, analyzer_results=results).text
+            # Presidio has no Aadhaar/PAN recognizer by default: apply ours after.
+            return _regex_redact(anonymizer.anonymize(text=text, analyzer_results=results).text)
 
         print("    [s1] redactor: Presidio")
         return redact
@@ -111,5 +127,7 @@ def _build_redactor() -> Callable[[str], str]:
 def _regex_redact(text: str) -> str:
     text = _EMAIL.sub("<EMAIL>", text)
     text = _CARD.sub("<CARD_NUMBER>", text)
+    text = _AADHAAR.sub("<ID_NUMBER>", text)     # before phone: 12 digits contain 10
+    text = _PAN.sub("<ID_NUMBER>", text)
     text = _PHONE.sub("<PHONE>", text)
     return text

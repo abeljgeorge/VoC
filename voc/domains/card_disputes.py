@@ -9,16 +9,20 @@ Journey stages = the case study's five stages, plus `outcome` (after the
 issuer has decided), so every pain point lands on the slide-2 grid.
 
 Sources (public only):
-  UK  FOS final decisions        text  -> items            (weight 1.0)
-  US  CFPB complaint database    stats -> public_complaints (no narratives)
-  US+UK App Store reviews        text  -> items            (weight 0.3)
+  UK  FOS final decisions             text  -> items                  (weight 1.0)
+  US  CFPB complaint database         rows  -> public_complaints       (no narratives)
+  IN  Amex India complaint disclosures stats -> public_complaint_stats (RBI-mandated, annual)
+  US+UK+IN App Store reviews          text  -> items                  (weight 0.3)
+  US+UK+IN Google Play reviews        text  -> items                  (weight 0.3)
 Reddit is planned (needs API credentials).
 """
 from __future__ import annotations
 
 from ..connectors.appstore import AppStoreLoader
+from ..connectors.bank_disclosure import BankDisclosureLoader
 from ..connectors.cfpb import CfpbLoader
 from ..connectors.fos import FosLoader
+from ..connectors.playstore import PlayStoreLoader
 
 NAME = "card_disputes"
 COMPANY = "American Express"
@@ -31,7 +35,19 @@ DATE_TO = "2026-12-31"
 SOURCE_IDS = {
     "fos": "American Express",                    # FOS listed business contains this
     "cfpb": "AMERICAN EXPRESS COMPANY",           # CFPB company field
-    "appstore": {"us": 362348516, "gb": 399021772},  # Amex (US), Amex United Kingdom
+    "appstore": {"us": 362348516, "gb": 399021772,   # Amex (US), Amex United Kingdom
+                 "in": 984568659},                   # Amex India
+    "playstore": {"us": "com.americanexpress.android.acctsvcs.us",
+                  "gb": "com.americanexpress.android.acctsvcs.uk",
+                  "in": "com.americanexpress.android.acctsvcs.in"},
+    "bank_disclosure": {                             # Amex India annual complaint analysis
+        "slug": "american_express_india", "market": "IN",
+        "reports": {f"FY{y}-{(y + 1) % 100:02d}": (
+            "https://www.americanexpress.com/content/dam/amex/in/legal/"
+            "customer-complaint-grievance-redressal-policy/"
+            f"american-express-banking-corp-fy-{y}-{(y + 1) % 100:02d}.pdf")
+            for y in (2023, 2024, 2025)},            # FYs ending 2024, 2025, 2026
+    },
 }
 
 FEATURE_AREAS = {
@@ -64,6 +80,7 @@ SOURCE_WEIGHTS = {
     "ombudsman_decision": 1.0,   # independently investigated, both sides heard
     "cfpb_complaint": 0.6,       # formal complaint, company responded; no text
     "app_review": 0.3,           # unverified, short, self-selected
+    "play_review": 0.3,          # same, Google Play
 }
 
 CHURN_FLAGS = ["close_account", "cancel_card", "switch_issuer", "regulator_escalation"]
@@ -73,8 +90,14 @@ def text_sources() -> list:
     return [
         FosLoader(SOURCE_IDS["fos"]),
         AppStoreLoader(COMPANY, SOURCE_IDS["appstore"]),
+        PlayStoreLoader(COMPANY, SOURCE_IDS["playstore"]),
     ]
 
 
 def structured_sources() -> list:
     return [CfpbLoader(SOURCE_IDS["cfpb"], COMPANY)]
+
+
+def stats_sources() -> list:
+    bd = SOURCE_IDS["bank_disclosure"]
+    return [BankDisclosureLoader(bd["slug"], COMPANY, bd["market"], bd["reports"])]

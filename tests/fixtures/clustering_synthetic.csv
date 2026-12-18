@@ -1,0 +1,169 @@
+item_id,issue,gold
+tkt_0001,No katori/roti portion units,T03
+tkt_0002,Cannot find how to cancel in the app,T02
+tkt_0003,Repeated logouts lose the day's log,T06
+tkt_0005,Wearable sync delayed by hours,T04
+tkt_0006,Setup asks too many questions,T05
+tkt_0006,Vegetarian preference ignored,T08
+tkt_0007,Setup asks too many questions,T05
+tkt_0008,Extra charges not shown at checkout,T01
+tkt_0009,Coach replies take days,T07
+tkt_0010,Barcode scan does not recognise products,T03
+tkt_0011,Charged more than the price shown,T01
+tkt_0012,Steps not syncing from wearable,T04
+tkt_0014,Macros do not add up to calories,T03
+tkt_0015,Paywall shown before value is clear,T05
+tkt_0016,Refund request refused,T02
+tkt_0017,Calorie values wrong for Indian dishes,T03
+tkt_0017,Wearable sync delayed by hours,T04
+tkt_0020,Barcode scan does not recognise products,T03
+tkt_0021,Charged more than the price shown,T01
+tkt_0022,Stuck on first setup step,T05
+tkt_0023,Premium not worth the price,T07
+tkt_0024,Home-cooked dishes missing from database,T03
+tkt_0025,Meal plan ignores diabetes,T08
+tkt_0026,Google Fit connection keeps dropping,T04
+tkt_0027,Charged again after cancelling,T02
+tkt_0028,Stuck on first setup step,T05
+tkt_0029,Steps not syncing from wearable,T04
+tkt_0030,Charged more than the price shown,T01
+tkt_0031,Coach replies take days,T07
+tkt_0032,Calorie values wrong for Indian dishes,T03
+tkt_0033,Stuck on first setup step,T05
+tkt_0034,Macros do not add up to calories,T03
+tkt_0035,Steps not syncing from wearable,T04
+tkt_0037,App crashes on launch after update,T06
+tkt_0038,Vegetarian preference ignored,T08
+tkt_0039,Auto-renewal with no reminder,T01
+tkt_0040,Paywall shown before value is clear,T05
+tkt_0041,Refund request refused,T02
+tkt_0042,No katori/roti portion units,T03
+tkt_0043,Setup asks too many questions,T05
+tkt_0044,No regional (South Indian) meal options,T08
+tkt_0047,Coach replies take days,T07
+tkt_0048,Charged twice for the same plan,T01
+tkt_0050,Barcode scan does not recognise products,T03
+tkt_0051,Conflicting cancellation instructions,T02
+tkt_0052,Sleep data missing after update,T04
+tkt_0055,Repeated logouts lose the day's log,T06
+tkt_0056,Steps not syncing from wearable,T04
+tkt_0057,Steps not syncing from wearable,T04
+tkt_0058,Barcode scan does not recognise products,T03
+tkt_0059,OTP login code never arrives,T06
+tkt_0060,App crashes on launch after update,T06
+tkt_0061,Steps counted twice after sync,T04
+tkt_0063,Repeated logouts lose the day's log,T06
+tkt_0064,Wearable sync delayed by hours,T04
+tkt_0065,Home-cooked dishes missing from database,T03
+tkt_0066,Steps counted twice after sync,T04
+tkt_0066,App crashes on launch after update,T06
+tkt_0067,Repeated logouts lose the day's log,T06
+tkt_0068,Cannot work out how to set a goal,T05
+tkt_0069,Payment failed but money was debited,T01
+tkt_0069,Charged again after cancelling,T02
+tkt_0070,Google Fit connection keeps dropping,T04
+tkt_0071,Coach replies take days,T07
+tkt_0072,Charged before the free trial ended,T01
+tkt_0073,Repeated logouts lose the day's log,T06
+tkt_0074,Setup asks too many questions,T05
+tkt_0075,Steps counted twice after sync,T04
+tkt_0076,OTP login code never arrives,T06
+tkt_0078,Steps not syncing from wearable,T04
+tkt_0079,Charged before the free trial ended,T01
+tkt_0080,Repeated logouts lose the day's log,T06
+tkt_0081,Charged again after cancelling,T02
+tkt_0082,Macros do not add up to calories,T03
+tkt_0085,Wearable sync delayed by hours,T04
+tkt_0086,Repeated logouts lose the day's log,T06
+tkt_0087,Wearable sync delayed by hours,T04
+tkt_0088,Cannot find how to cancel in the app,T02
+tkt_0089,Steps counted twice after sync,T04
+tkt_0091,No katori/roti portion units,T03
+tkt_0092,Steps not syncing from wearable,T04
+tkt_0093,Coach replies take days,T07
+tkt_0094,Paywall shown before value is clear,T05
+tkt_0096,Steps not syncing from wearable,T04
+tkt_0097,Premium not worth the price,T07
+tkt_0097,Refund request refused,T02
+tkt_0099,Steps not syncing from wearable,T04
+tkt_0100,Payment failed but money was debited,T01
+tkt_0101,Barcode scan does not recognise products,T03
+tkt_0101,Cannot work out how to set a goal,T05
+tkt_0102,Wearable sync delayed by hours,T04
+tkt_0103,Wearable sync delayed by hours,T04
+tkt_0104,Barcode scan does not recognise products,T03
+tkt_0105,Steps not syncing from wearable,T04
+tkt_0107,Charged again after cancelling,T02
+tkt_0108,Repeated logouts lose the day's log,T06
+tkt_0109,Charged more than the price shown,T01
+tkt_0110,Steps counted twice after sync,T04
+tkt_0111,Sleep data missing after update,T04
+tkt_0111,Home screen very slow to load,T06
+tkt_0112,Stuck on first setup step,T05
+tkt_0113,Steps not syncing from wearable,T04
+tkt_0114,Home-cooked dishes missing from database,T03
+tkt_0115,Coach replies take days,T07
+tkt_0117,Stuck on first setup step,T05
+tkt_0118,Calorie values wrong for Indian dishes,T03
+tkt_0119,No regional (South Indian) meal options,T08
+tkt_0120,Charged before the free trial ended,T01
+tkt_0121,Charged again after cancelling,T02
+tkt_0122,Sleep data missing after update,T04
+tkt_0123,Extra charges not shown at checkout,T01
+tkt_0124,Cannot find how to cancel in the app,T02
+tkt_0125,Charged more than the price shown,T01
+tkt_0126,Home-cooked dishes missing from database,T03
+tkt_0127,Refund request refused,T02
+tkt_0129,Charged twice for the same plan,T01
+tkt_0130,Cannot work out how to set a goal,T05
+tkt_0131,Steps not syncing from wearable,T04
+tkt_0132,Charged more than the price shown,T01
+tkt_0132,Refund request refused,T02
+tkt_0133,Premium not worth the price,T07
+tkt_0134,Charged again after cancelling,T02
+tkt_0135,Calorie values wrong for Indian dishes,T03
+tkt_0136,Charged more than the price shown,T01
+tkt_0137,No regional (South Indian) meal options,T08
+tkt_0138,Repeated logouts lose the day's log,T06
+tkt_0139,Charged twice for the same plan,T01
+tkt_0140,Calorie values wrong for Indian dishes,T03
+tkt_0141,Cannot find how to cancel in the app,T02
+tkt_0142,Google Fit connection keeps dropping,T04
+tkt_0143,Paywall shown before value is clear,T05
+tkt_0145,Payment failed but money was debited,T01
+tkt_0146,Paywall shown before value is clear,T05
+tkt_0147,Charged twice for the same plan,T01
+tkt_0148,Refund request refused,T02
+tkt_0149,No katori/roti portion units,T03
+tkt_0150,Charged again after cancelling,T02
+tkt_0152,Coach replies take days,T07
+tkt_0154,Charged twice for the same plan,T01
+tkt_0155,Charged before the free trial ended,T01
+tkt_0156,Macros do not add up to calories,T03
+tkt_0158,Cannot find how to cancel in the app,T02
+tkt_0159,Wearable sync delayed by hours,T04
+tkt_0161,Home screen very slow to load,T06
+tkt_0163,Payment failed but money was debited,T01
+tkt_0164,Cannot find how to cancel in the app,T02
+tkt_0165,Barcode scan does not recognise products,T03
+tkt_0166,Stuck on first setup step,T05
+tkt_0167,Extra charges not shown at checkout,T01
+tkt_0168,Auto-renewal with no reminder,T01
+tkt_0169,Refund request refused,T02
+tkt_0170,Charged twice for the same plan,T01
+tkt_0171,Stuck on first setup step,T05
+tkt_0172,Charged again after cancelling,T02
+tkt_0173,Macros do not add up to calories,T03
+tkt_0174,Steps counted twice after sync,T04
+tkt_0175,Charged again after cancelling,T02
+tkt_0176,No regional (South Indian) meal options,T08
+tkt_0177,Charged twice for the same plan,T01
+tkt_0178,Sleep data missing after update,T04
+tkt_0179,Charged twice for the same plan,T01
+tkt_0180,Cannot work out how to set a goal,T05
+tkt_0181,Charged again after cancelling,T02
+tkt_0182,Extra charges not shown at checkout,T01
+tkt_0183,Coach replies take days,T07
+tkt_0184,Charged more than the price shown,T01
+tkt_0185,Charged again after cancelling,T02
+tkt_0186,Barcode scan does not recognise products,T03

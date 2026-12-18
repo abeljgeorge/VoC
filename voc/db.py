@@ -161,6 +161,21 @@ CREATE TABLE IF NOT EXISTS public_complaints (
   url              TEXT
 );
 
+-- Published complaint STATISTICS (e.g. Indian banks' RBI-mandated annual
+-- disclosures). Aggregates, not complaints: shown in code, never modelled.
+CREATE TABLE IF NOT EXISTS public_complaint_stats (
+  source     TEXT NOT NULL,
+  company    TEXT NOT NULL,
+  market     TEXT,
+  period     TEXT NOT NULL,         -- e.g. FY2024-25
+  period_end TEXT,                  -- ISO date, used for the date window
+  dimension  TEXT NOT NULL,         -- summary | top_category | ground
+  category   TEXT NOT NULL,
+  value      INTEGER NOT NULL,
+  url        TEXT,
+  PRIMARY KEY (source, company, period, dimension, category)
+);
+
 CREATE INDEX IF NOT EXISTS ix_run_log_lookup ON run_log(stage, input_hash, status);
 """
 
@@ -186,7 +201,9 @@ def init_db(conn: sqlite3.Connection) -> None:
 # add them to an old file, so add any that are missing (all nullable).
 _ADDED_COLUMNS = {
     "items": ["company TEXT", "market TEXT", "url TEXT"],
-    "pain_points": ["journey_stage TEXT"],
+    "pain_points": ["journey_stage TEXT", "extracted_by TEXT"],
+    "s2_checkpoint": ["model TEXT"],          # which model answered (fallbacks)
+    "dead_letter": ["resolved INTEGER NOT NULL DEFAULT 0"],
     "theme_evidence": ["weighted_score REAL", "low_evidence INTEGER"],
 }
 
@@ -273,6 +290,19 @@ def dead_letter(
         (stage, item_id, payload, error, _now()),
     )
     conn.commit()
+
+
+def resolve_dead_letters(conn: sqlite3.Connection, stage: str) -> None:
+    """A stage is about to re-run, which retries every item it failed before:
+    close its open dead letters. Items that fail again get new rows."""
+    conn.execute("UPDATE dead_letter SET resolved=1 WHERE stage=? AND resolved=0", (stage,))
+    conn.commit()
+
+
+def open_dead_letters(conn: sqlite3.Connection) -> dict[str, int]:
+    """Unresolved dead letters per stage."""
+    return {r[0]: r[1] for r in conn.execute(
+        "SELECT stage, COUNT(*) FROM dead_letter WHERE resolved=0 GROUP BY stage")}
 
 
 def _now() -> str:
