@@ -1,0 +1,18 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+=== run ab651afec970 ===
+[s0_ingest] cache hit (64b647295c) - skipped
+[s1_clean] cache hit (ee717560d0) - skipped
+[s2_extract] cache hit (76c867dfc7) - skipped
+    [models] load embedder
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  36%|███▌      | 71/199 [00:00<00:00, 703.98it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 1838.87it/s]
+2026-12-18 18:03:29,650 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:03:30,106 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:03:30,171 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:03:30,240 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:03:30,303 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+    [models] unload embedder
+    [models] load phi4-mini
+[s3_themes] ok in 241779 ms - attempted=29, failed=0, pain_points=422, clusters=26, themes=23, merged_away=3, merge_failed=0, outliers_reassigned=59
+    [models] unload phi4-mini
+[s4_evidence] ok in 32 ms - themes=23, quotes_verified=415, quotes_dropped=7, low_evidence_themes=0

@@ -21,7 +21,7 @@ import sqlite3
 from collections import Counter
 
 from .. import config, db, domains, llm, models
-from ..schemas import ThemeName
+from ..schemas import SameProblem, ThemeName
 
 STAGE = "s3_themes"
 DEPS = ["s2_extract"]
@@ -41,14 +41,30 @@ N_KEYWORDS = 6
 # stays one theme (UMAP/HDBSCAN are unreliable on tiny groups).
 BY_AREA = os.environ.get("VOC_S3_BY_AREA", "1") == "1"
 MIN_GROUP_TO_SPLIT = int(os.environ.get("VOC_S3_MIN_SPLIT", "15"))
+# Merge same-problem themes (D-109): HDBSCAN can split one problem into several
+# clusters that get near-identical names ("Section 75 claim declined" /
+# "Section 75 claim rejections"). After naming, the local LLM groups theme
+# NAMES within one failure mode that describe the same problem; code validates
+# the groups, merges the members and names the merged theme again. The LLM
+# never sees or produces counts (I1). If the call fails, nothing is merged.
+MERGE = os.environ.get("VOC_S3_MERGE", "1") == "1"
+MERGE_METHOD = "pairwise-complete+same-name-v1"   # bump when the merge logic changes (I5)
 
 _PARAMS = (MIN_CLUSTER_SIZE, UMAP_NEIGHBORS, UMAP_COMPONENTS, SEED, N_REPRESENTATIVES,
-           BY_AREA, MIN_GROUP_TO_SPLIT)
+           BY_AREA, MIN_GROUP_TO_SPLIT, MERGE, MERGE_METHOD)
 
 
 def _prompt() -> tuple[str, str]:
     template = domains.prompt(domains.active(), "s3_name.md")
-    return template, db.content_hash(template)[:12]
+    return template, db.content_hash(template, _merge_prompt() or "")[:12]
+
+
+def _merge_prompt() -> str | None:
+    """The pack's s3_merge.md, or None (packs without it never merge)."""
+    try:
+        return domains.prompt(domains.active(), "s3_merge.md")
+    except FileNotFoundError:
+        return None
 
 
 def _rows(conn: sqlite3.Connection):
@@ -95,33 +111,88 @@ def run(conn: sqlite3.Connection) -> dict:
     for i, t in enumerate(topics):
         by_topic.setdefault(t, []).append(i)
 
-    n_name_fail = 0
-    # Largest first so theme order in the DB is meaningful when browsing.
-    for topic, idx in sorted(by_topic.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
-        member_ids = sorted(ids[i] for i in idx)
-        theme_id = "th_" + db.content_hash(*member_ids)[:10]
+    def name(idx: list[int], kw: list[str]) -> tuple[str, str | None, bool]:
+        """(label, summary, ok) for a group of pain points."""
         reps = _representatives(idx, emb, issues)
         area_counts = Counter(areas[i] for i in idx)
-        kw = keywords.get(topic, [])[:N_KEYWORDS]
-
         prompt = (template
                   .replace("{areas}", ", ".join(a for a, _ in area_counts.most_common()))
                   .replace("{keywords}", ", ".join(kw) or "(none)")
                   .replace("{issues}", "\n".join(f"- {r}" for r in reps)))
         try:
-            name = llm.complete(prompt, ThemeName, route="local")
-            label, summary = name.label.strip(), name.summary.strip()
+            n = llm.complete(prompt, ThemeName, route="local")
+            return n.label.strip(), n.summary.strip(), True
         except llm.LLMError as exc:
             # Per-item failure: keep the theme (its members are real), fall back
             # to a keyword label, and dead-letter the naming call for review.
-            n_name_fail += 1
-            db.dead_letter(conn, stage=STAGE, item_id=theme_id,
-                           payload="\n".join(reps)[:500], error=str(exc))
-            label = (" / ".join(kw[:3]) or reps[0])[:60]
-            summary = None
+            db.dead_letter(conn, stage=STAGE, item_id="th_" + db.content_hash(
+                *sorted(ids[i] for i in idx))[:10], payload="\n".join(reps)[:500],
+                error=str(exc))
+            return (" / ".join(kw[:3]) or reps[0])[:60], None, False
 
+    n_name_fail = n_named = 0
+    themes: list[dict] = []
+    # Largest first so theme order in the DB is meaningful when browsing.
+    for topic, idx in sorted(by_topic.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
+        kw = keywords.get(topic, [])[:N_KEYWORDS]
+        label, summary, ok = name(idx, kw)
+        n_named += 1
+        n_name_fail += not ok
+        themes.append({"area": topic[0], "idx": idx, "kw": kw,
+                       "label": label, "summary": summary})
+
+    # --- 4. merge same-problem themes within each failure mode (D-109) -------
+    n_merged = n_merge_fail = 0
+    merge_tpl = _merge_prompt() if MERGE else None
+    if merge_tpl:
+        out: list[dict] = []
+        for area in sorted({t["area"] for t in themes}, key=str):
+            group = [t for t in themes if t["area"] == area]
+            if len(group) < 2:
+                out += group
+                continue
+            # Pairwise yes/no (easier for a small model than grouping a list);
+            # a merge needs a "same" for EVERY pair in the group (complete linkage).
+            same: set[tuple[int, int]] = set()
+            for a in range(1, len(group) + 1):
+                for b in range(a + 1, len(group) + 1):
+                    ta, tb = group[a - 1], group[b - 1]
+                    if _label_key(ta["label"]) == _label_key(tb["label"]):
+                        same.add((a, b))      # identical names: no model call
+                        continue
+                    prompt = (merge_tpl.replace("{area}", str(area))
+                              .replace("{label_a}", ta["label"]).replace("{label_b}", tb["label"])
+                              .replace("{issues_a}", "\n".join(f"- {r}" for r in
+                                       _representatives(ta["idx"], emb, issues)[:4]))
+                              .replace("{issues_b}", "\n".join(f"- {r}" for r in
+                                       _representatives(tb["idx"], emb, issues)[:4])))
+                    try:
+                        if llm.complete(prompt, SameProblem, route="local").same:
+                            same.add((a, b))
+                    except llm.LLMError as exc:
+                        n_merge_fail += 1     # unanswered pair = not merged
+                        db.dead_letter(conn, stage=STAGE, item_id=f"merge:{area}:{a}-{b}",
+                                       payload=f"{ta['label']} | {tb['label']}", error=str(exc))
+            merge_sets = _complete_groups(same, len(group))
+            used = {k for g in merge_sets for k in g}
+            out += [t for k, t in enumerate(group, 1) if k not in used]
+            for g in merge_sets:
+                parts = [group[k - 1] for k in g]
+                idx = sorted(i for t in parts for i in t["idx"])
+                kw = list(dict.fromkeys(w for t in parts for w in t["kw"]))[:N_KEYWORDS]
+                label, summary, ok = name(idx, kw)
+                n_named += 1
+                n_name_fail += not ok
+                n_merged += len(g) - 1
+                out.append({"area": area, "idx": idx, "kw": kw,
+                            "label": label, "summary": summary})
+        themes = sorted(out, key=lambda t: (-len(t["idx"]), str(t["area"])))
+
+    for t in themes:
+        member_ids = sorted(ids[i] for i in t["idx"])
+        theme_id = "th_" + db.content_hash(*member_ids)[:10]
         conn.execute("INSERT INTO themes (id, label, summary) VALUES (?,?,?)",
-                     (theme_id, label, summary))
+                     (theme_id, t["label"], t["summary"]))
         conn.executemany(
             "INSERT INTO theme_members (theme_id, pain_point_id) VALUES (?,?)",
             [(theme_id, pid) for pid in member_ids],
@@ -129,10 +200,13 @@ def run(conn: sqlite3.Connection) -> dict:
 
     conn.commit()
     return {
-        "attempted": len(by_topic),       # naming calls (for the failure rate)
+        "attempted": n_named,             # naming calls (for the failure rate)
         "failed": n_name_fail,            # these got a keyword label instead
         "pain_points": len(rows),
-        "themes": len(by_topic),
+        "clusters": len(by_topic),
+        "themes": len(themes),
+        "merged_away": n_merged,          # clusters folded into another (D-109)
+        "merge_failed": n_merge_fail,     # pair checks that failed (left unmerged)
         "outliers_reassigned": n_outliers,
     }
 
@@ -213,3 +287,31 @@ def _representatives(idx: list[int], emb, issues: list[str]) -> list[str]:
         if len(reps) == N_REPRESENTATIVES:
             break
     return reps
+
+
+def _complete_groups(same: set[tuple[int, int]], n: int) -> list[list[int]]:
+    """Groups (1-based, >= 2 members) in which EVERY pair was judged the same.
+    Greedy: grow each group from the lowest free number; chains are never
+    followed (A~B and B~C do not merge A with C unless A~C too)."""
+    def ok(x: int, y: int) -> bool:
+        return (min(x, y), max(x, y)) in same
+    used: set[int] = set()
+    out = []
+    for a in range(1, n + 1):
+        if a in used:
+            continue
+        g = [a]
+        for b in range(a + 1, n + 1):
+            if b not in used and all(ok(b, m) for m in g):
+                g.append(b)
+        if len(g) >= 2:
+            used.update(g)
+            out.append(g)
+    return out
+
+
+def _label_key(label: str) -> tuple[str, ...]:
+    """A theme name reduced for equality: case, punctuation and plural -s ignored."""
+    import re
+    words = re.findall(r"[a-z0-9]+", label.casefold())
+    return tuple(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words)

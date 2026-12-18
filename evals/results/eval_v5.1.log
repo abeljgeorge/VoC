@@ -1,0 +1,79 @@
+model phi4-mini  prompt 8cdea66197ed  cached 0  to run 70
+  [1/70] as_gb_13979552141 14.9s 1 pp
+  [2/70] as_gb_14157583369 2.7s 0 pp
+  [3/70] as_gb_14443161275 1.5s 0 pp
+  [4/70] as_gb_14481312672 1.5s 0 pp
+  [5/70] as_gb_14501370232 8.4s 1 pp
+  [6/70] as_gb_14685025254 2.5s 0 pp
+  [7/70] as_us_14805732360 1.9s 0 pp
+  [8/70] as_us_14824543231 2.3s 0 pp
+  [9/70] as_us_14868773735 9.4s 1 pp
+  [10/70] as_us_14881230333 8.0s 1 pp
+  [11/70] fos_DRN-5252622 23.0s 1 pp
+  [12/70] fos_DRN-5286133 17.9s 1 pp
+  [13/70] fos_DRN-5417793 82.4s 5 pp
+  [14/70] fos_DRN-5447356 42.3s 5 pp
+  [15/70] fos_DRN-5579687 12.8s 1 pp
+  [16/70] fos_DRN-5780693 59.1s 5 pp
+  [17/70] fos_DRN-6058262 24.4s 1 pp
+  [18/70] fos_DRN-6146398 40.8s 4 pp
+  [19/70] fos_DRN-6273099 11.2s 1 pp
+  [20/70] fos_DRN-6288064 9.8s 1 pp
+  [21/70] fos_DRN-6290493 82.4s 6 pp
+  [22/70] fos_DRN-6295626 24.9s 2 pp
+  [23/70] fos_DRN-6317072 26.3s 3 pp
+  [24/70] fos_DRN-6331954 27.7s 3 pp
+  [25/70] fos_DRN-6334224 19.5s 2 pp
+  [26/70] fos_DRN-6352319 67.9s 5 pp
+  [27/70] fos_DRN-6363894 17.3s 1 pp
+  [28/70] fos_DRN-6380111 20.1s 2 pp
+  [29/70] fos_DRN-6383717 44.4s 4 pp
+  [30/70] fos_DRN-6390825 38.2s 4 pp
+  [31/70] fos_DRN-6404515 14.4s 1 pp
+  [32/70] fos_DRN-6454350 10.4s 1 pp
+  [33/70] fos_DRN-6464776 26.0s 3 pp
+  [34/70] fos_DRN-6466021 10.5s 1 pp
+  [35/70] fos_DRN-6480063 10.1s 1 pp
+  [36/70] fos_DRN-6497030 13.0s 1 pp
+  [37/70] fos_DRN-6550498 40.4s 4 pp
+  [38/70] fos_DRN-6550574 30.1s 3 pp
+  [39/70] fos_DRN-6567742 12.7s 1 pp
+  [40/70] fos_DRN-6569897 34.9s 3 pp
+  [41/70] fos_DRN-6574371 18.9s 2 pp
+  [42/70] fos_DRN-6575595 56.8s 4 pp
+  [43/70] fos_DRN-6578468 20.0s 2 pp
+  [44/70] fos_DRN-6584349 35.0s 3 pp
+  [45/70] fos_DRN-6638306 7.9s 1 pp
+  [46/70] fos_DRN-6646329 14.4s 2 pp
+  [47/70] fos_DRN-6648852 12.6s 1 pp
+  [48/70] fos_DRN-6649454 39.5s 4 pp
+  [49/70] fos_DRN-6662792 33.3s 2 pp
+  [50/70] fos_DRN-6667023 30.4s 2 pp
+  [51/70] as_in_14770842396 3.3s 0 pp
+  [52/70] as_in_14770851443 2.1s 0 pp
+  [53/70] as_in_14772363144 1.5s 0 pp
+  [54/70] as_in_14772700898 1.6s 0 pp
+  [55/70] as_in_14793223802 1.5s 0 pp
+  [56/70] gp_gb_37e77c70-dfc5-4b02-bf8a-a077540ec4cc 12.7s 2 pp
+  [57/70] gp_gb_4a6e4259-8741-42b9-969c-5e36ca8550ea 6.2s 1 pp
+  [58/70] gp_gb_f24d53eb-60f7-4a28-ab28-d8d8aa444478 1.5s 0 pp
+  [59/70] gp_in_2499c75e-6b24-4e03-bd4a-aeb84c2fdc2c 1.5s 0 pp
+  [60/70] gp_in_27e3be45-06be-4f15-9c03-6dc039266254 1.8s 0 pp
+  [61/70] gp_in_6bd62dcc-babe-4a9d-9aba-5a88f8ba21d9 1.3s 0 pp
+  [62/70] gp_in_a72e6b18-38eb-4531-a85f-61b7a3d7627c 1.4s 0 pp
+  [63/70] gp_in_ab1d2ab5-90d6-496a-9a66-7ac40f8533f2 1.5s 0 pp
+  [64/70] gp_in_c4f00e88-3f8a-4354-b437-9181455be2c6 6.6s 1 pp
+  [65/70] gp_in_c93d2489-2eb8-4dc5-9562-b97dffb4e7af 1.7s 0 pp
+  [66/70] gp_in_f8ec94b3-1c1d-4492-b2c4-7d0687eb68ce 14.2s 2 pp
+  [67/70] gp_us_079905e1-061c-48df-82af-8014a4762a34 1.7s 0 pp
+  [68/70] gp_us_4fede421-96a6-467d-b118-08a879bf6519 1.8s 0 pp
+  [69/70] gp_us_5a6ccd4f-bbc6-4b58-b74c-0a096d5faa7a 1.9s 0 pp
+  [70/70] gp_us_ab363b88-3e45-4fa0-ac5e-e31542cd4f9b 6.3s 1 pp
+
+v5.1 (area-first rule, quote first-word rule) [n=70] relF1 0.93 (P 0.92 R 0.94)  ppF1 0.48 (P 0.44 R 0.52; 48/110 pred, 92 gold)  area 0.54  stage 0.54  faithful 0.67  18s/item  errors 0
+  app_review [n=15]                    relF1 0.89 (P 1.00 R 0.80)  ppF1 0.89 (P 1.00 R 0.80; 4/4 pred, 5 gold)  area 0.25  stage 0.50  faithful 1.00  4s/item  errors 0
+  ombudsman_decision [n=40]            relF1 0.95 (P 0.90 R 1.00)  ppF1 0.44 (P 0.39 R 0.49; 39/99 pred, 80 gold)  area 0.56  stage 0.51  faithful 0.66  29s/item  errors 0
+  play_review [n=15]                   relF1 0.83 (P 1.00 R 0.71)  ppF1 0.71 (P 0.71 R 0.71; 5/7 pred, 7 gold)  area 0.60  stage 0.80  faithful 0.71  4s/item  errors 0
+  reviews/IN [n=13]                    relF1 1.00 (P 1.00 R 1.00)  ppF1 0.80 (P 0.67 R 1.00; 2/3 pred, 2 gold)  area 0.50  stage 1.00  faithful 0.33  3s/item  errors 0
+  reviews/UK [n=9]                     relF1 0.80 (P 1.00 R 0.67)  ppF1 0.73 (P 0.80 R 0.67; 4/5 pred, 6 gold)  area 0.25  stage 0.50  faithful 1.00  6s/item  errors 0
+  reviews/US [n=8]                     relF1 0.86 (P 1.00 R 0.75)  ppF1 0.86 (P 1.00 R 0.75; 3/3 pred, 4 gold)  area 0.67  stage 0.67  faithful 1.00  4s/item  errors 0

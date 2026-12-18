@@ -32,7 +32,7 @@ Rules:
   - send_evidence — asking for, receiving, losing or weighing evidence and information
   - wait_and_check — waiting for progress: delays, no updates, wrong status information, callbacks
   - outcome — the decision and what follows it: declined, not pursued, refund refused, re-debit after the decision, a fraud marker lodged
-  A declined claim is ALWAYS outcome, never wait_and_check.
+  A declined claim is ALWAYS outcome, never wait_and_check. A refusal, decline or "not pursued" is outcome even if the customer waited a long time for it.
 - `severity`: one of low, medium, high — judged by money at stake, time lost, and distress.
 - `quote`: copy one exact span of the ORIGINAL TEXT below that evidences this pain point, character for character: same capital letters, same punctuation, same apostrophes (’ is not '), same spelling (favour is not favor). Do not paraphrase, shorten words, join two sentences, or add words. Keep it short (one sentence or clause). Do not quote the ombudsman's procedural sentences (e.g. "the complaint was passed to me", "Our investigator looked into it").
 

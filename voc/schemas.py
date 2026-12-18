@@ -22,6 +22,11 @@ class ThemeName(BaseModel):
     summary: str = Field(max_length=200, description="Redacted; safe to send to cloud (I4).")
 
 
+class SameProblem(BaseModel):
+    """Pairwise check: do two themes describe the same problem? (D-109)"""
+    same: bool
+
+
 # --- Stage 5: churn classifier (local LLM, residual pass) -------------------
 class ChurnJudgment(BaseModel):
     # Flag names come from the active pack's CHURN_FLAGS (validated by stage 5).

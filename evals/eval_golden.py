@@ -17,7 +17,8 @@ Metrics (all counted in code):
   relevance      item level: does the item have >=1 pain point? P / R / F1
   pain points    matched model<->gold pairs per item; P / R / F1
   area / stage   accuracy of feature_area / journey_stage on matched pairs
-  faithful       share of model quotes found verbatim in the text (stage 4 rule)
+  faithful       share of quotes verbatim in the text AFTER snapping (what stage 4 sees)
+  raw            the same share for the model's own quotes, before snapping (D-107)
   sec/item       mean model latency (cached runs keep their original timing)
 
 Matching: within an item, a model pain point matches a gold one when their
@@ -40,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from voc import db, domains, llm  # noqa: E402
+from voc import db, domains, llm, quotes  # noqa: E402
 from voc.stages.s4_evidence import verify  # noqa: E402
 
 GOLDEN_DIR = ROOT / "evals" / "golden"
@@ -136,7 +137,11 @@ def score(rows, predictions: dict[str, dict]) -> dict:
     for r in rows:
         gold = json.loads(r["gold_pain_points"] or "[]")
         rec = predictions.get(r["item_id"], {"pain_points": []})
-        pred = rec["pain_points"]
+        raw = rec["pain_points"]
+        # what the pipeline stores: snapped quote (D-107), pack stage rule (D-108)
+        pred = [{**p, "quote": quotes.snap(p["quote"], r["text"]),
+                 "journey_stage": domains.stage_for(domains.active(), p["feature_area"], p.get("journey_stage"))}
+                for p in raw]
         errors += bool(rec.get("error"))
         if rec.get("secs") is not None:
             secs.append(rec["secs"])
@@ -151,6 +156,7 @@ def score(rows, predictions: dict[str, dict]) -> dict:
         c["area_ok"] += sum(m["feature_area"] == g["feature_area"] for m, g in pairs)
         c["stage_ok"] += sum(m.get("journey_stage") == g.get("journey_stage") for m, g in pairs)
         c["faithful"] += sum(verify(m["quote"], r["text"]) for m in pred)
+        c["raw_faithful"] += sum(verify(m["quote"], r["text"]) for m in raw)
     f = lambda tp, n: tp / n if n else 0.0
     rp, rr = f(c["rel_tp"], c["rel_tp"] + c["rel_fp"]), f(c["rel_tp"], c["rel_tp"] + c["rel_fn"])
     pp, pr = f(c["pp_tp"], c["pp_pred"]), f(c["pp_tp"], c["pp_gold"])
@@ -162,6 +168,7 @@ def score(rows, predictions: dict[str, dict]) -> dict:
         "n_pred": c["pp_pred"], "n_gold": c["pp_gold"], "n_matched": c["pp_tp"],
         "area_acc": f(c["area_ok"], c["pp_tp"]), "stage_acc": f(c["stage_ok"], c["pp_tp"]),
         "faithful": f(c["faithful"], c["pp_pred"]),
+        "raw_faithful": f(c["raw_faithful"], c["pp_pred"]),
         "sec_per_item": sum(secs) / len(secs) if secs else None,
     }
 
@@ -172,7 +179,7 @@ def report(label: str, s: dict) -> str:
             f"ppF1 {s['pp_F1']:.2f} (P {s['pp_P']:.2f} R {s['pp_R']:.2f}; "
             f"{s['n_matched']}/{s['n_pred']} pred, {s['n_gold']} gold)  "
             f"area {s['area_acc']:.2f}  stage {s['stage_acc']:.2f}  "
-            f"faithful {s['faithful']:.2f}  {sec}/item  errors {s['errors']}")
+            f"faithful {s['faithful']:.2f} (raw {s['raw_faithful']:.2f})  {sec}/item  errors {s['errors']}")
 
 
 def main(argv=None) -> int:

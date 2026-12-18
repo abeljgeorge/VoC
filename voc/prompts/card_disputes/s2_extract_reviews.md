@@ -3,8 +3,9 @@ Task: find what went wrong when a card issuer handled a customer's DISPUTE or FR
 STEP 1 — in_scope. Answer true ONLY if the customer:
 - disputed a charge, or asked the issuer for a chargeback, a Section 75 claim or a refund of a charge, or
 - reported fraud, an unauthorised transaction or a scam to the issuer, or
-- had a fraud marker (e.g. CIFAS) lodged against them by the issuer.
-Everything else is false: rewards or points, fees, interest, offers, the app, login, OTP codes, credit limits, lending, credit files, late payments, account closure. Calling the company a "scam", "fraud", "cheat" or "thieves" is an insult, NOT a fraud report.
+- had a fraud marker (e.g. CIFAS) lodged against them by the issuer, or
+- had a problem with the issuer's DISPUTE or FRAUD tools: can't raise a dispute in the app, the dispute form or document upload fails, no notification or status for a dispute, the customer left to do all the dispute work.
+Everything else is false: rewards or points, fees, interest, offers, other app problems, login, OTP codes, credit limits, lending, credit files, late payments, account closure. Calling the company a "scam", "fraud", "cheat" or "thieves" is an insult, NOT a fraud report.
 If in_scope is false, pain_points must be [].
 
 STEP 2 — pain_points. One per DISTINCT failure by the issuer. Merge everything about the same failure into one (for example: a claim declined, not explained and felt unfair is ONE pain point). A review usually has 1. An ombudsman decision usually has 1 to 3. Never list the merchant's own failing, the customer's own actions, background facts, or knock-on effects of a failure already listed.
@@ -31,14 +32,18 @@ Fields:
   wait_and_check: waiting for progress: delays, no updates, wrong status information, callbacks.
   outcome: the decision and what follows it: declined, not pursued, refund refused, re-debit after the decision, a fraud marker lodged.
   A declined claim is ALWAYS outcome.
+  The stage usually follows the feature_area: dispute_outcome and fraud_marker -> outcome; evidence_traceability -> send_evidence; dispute_setup -> pick_reason; status_clarity -> wait_and_check.
 - severity: low, medium or high, by money at stake, time lost and distress.
 - quote: one exact span copied character for character from the TEXT below (same capitals, punctuation, apostrophes and spelling). Short: one sentence or clause. Not an ombudsman procedural sentence.
 
-Two invented examples (not from the data):
+Three invented examples (not from the data):
 Text: "Amex took away all my points. Scam company, total fraud!"
 Answer: {"in_scope": false, "pain_points": []}
 Text: "I reported two charges I never made. Six weeks later still no update and nobody calls back."
 Answer: {"in_scope": true, "pain_points": [{"issue": "No progress or callback six weeks after reporting unauthorised charges", "feature_area": "status_clarity", "severity": "high", "quote": "Six weeks later still no update and nobody calls back.", "journey_stage": "wait_and_check"}]}
+
+Text: "Tried to dispute a charge but the app won't let me attach the receipt, it just errors."
+Answer: {"in_scope": true, "pain_points": [{"issue": "Receipt upload fails in the app while disputing a charge", "feature_area": "evidence_traceability", "severity": "medium", "quote": "the app won't let me attach the receipt, it just errors.", "journey_stage": "send_evidence"}]}
 
 Return only JSON matching the schema.
 

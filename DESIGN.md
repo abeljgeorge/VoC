@@ -11,7 +11,7 @@
 | # | Invariant | Enforced by |
 |---|---|---|
 | I1 | **The LLM labels, code counts.** Every number shown is computed by SQL/Python over stored rows. | Stage 4 is pure code. No model is asked "how many". |
-| I2 | **Every quote is verbatim.** A quote not found in its source text is dropped. | Stage 4 `verify()` against the redacted text the model saw (whitespace-tolerant only). |
+| I2 | **Every quote is verbatim.** A quote not found in its source text is dropped. | Stage 2 snaps near-verbatim quotes to the longest exact span of the source (D-107); stage 4 `verify()` against the redacted text the model saw (whitespace-tolerant only). |
 | I3 | **Each agent returns validated JSON or fails loudly.** | Pydantic contract per agent; Ollama structured output; one retry with the error echoed; then dead-letter. |
 | I4 | **No raw customer text leaves the laptop.** | Stage 1 redaction; cloud routes in `llm.py` refuse payloads not marked `cloud_safe`. |
 | I5 | **Every stage is idempotent and cached.** | Content-hash of each stage's input; skip when an `ok` run exists for that hash. |

@@ -1,0 +1,6 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+no failed items to retry
+=== run 623052006607 ===
+[s0_ingest] cache hit (64b647295c) - skipped
+[s1_clean] cache hit (ee717560d0) - skipped
+    [models] load phi4-mini

@@ -57,6 +57,12 @@ SOURCE_IDS = {
 # "in scope?" (most reviews that say "fraud" or "scam" are insults about points
 # or fees, not fraud reports).
 SCOPE_GATE = False
+
+# Failure modes whose journey stage is fixed by definition (D-108): a decision
+# about the claim, or a fraud marker lodged, always happens at `outcome` (all
+# 34 such golden pain points are labelled `outcome`). Code overrides the
+# model's stage for these; stage accuracy on the golden set 0.58 -> 0.62.
+STAGE_FOR_AREA = {"dispute_outcome": "outcome", "fraud_marker": "outcome"}
 S2_VARIANTS = {
     "app_review": ("s2_extract_reviews.md", True),
     "play_review": ("s2_extract_reviews.md", True),

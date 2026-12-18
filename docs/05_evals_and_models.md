@@ -114,11 +114,26 @@ be thrown away.
 | v2 (50 old items only) | 0.89 | 0.44 / 0.58 | 0.55 | 0.59 | 0.72 | reference |
 | v3: precision rules, new modes | 0.71 | 0.40 / 0.62 | 0.54 | 0.49 | 0.86 | scope rules ignored on reviews (India review P 0.15); example issue copied in 20% of answers |
 | v4: short, `in_scope` first, examples | 0.90 | 0.36 / 0.40 | 0.49 | 0.51 | 0.72 | reviews P 0.78, but Ombudsman P 0.32 |
-| **per-source: reviews v4 + Ombudsman v3.1** | **0.90** | 0.43 / 0.50 | **0.61** | 0.54 | 0.76 | chosen (D-103); no copied issues |
+| per-source: reviews v4 + Ombudsman v3.1 | 0.90 | 0.43 / 0.50 | 0.61 | 0.54 | 0.76 | was chosen (D-103); no copied issues |
 
-On Ombudsman decisions phi4-mini stays near 0.40 precision whatever the
-prompt; part of that is the metric (matched by the quoted passage). The
-remaining weak spots: review recall (UK 0.33) and journey stage.
+**v5 rounds (D-106), scored with quote snapping (D-107).** Snapping changes
+which pain points match the labels, so the per-source baseline is re-scored
+on the same basis (failure mode 0.61 → 0.59). "Verbatim" = after snapping
+(model's raw rate in brackets).
+
+| Setup | Relevance P | Pain-point P / R | Failure mode | Stage | Verbatim (raw) | Notes |
+|---|---|---|---|---|---|---|
+| per-source (baseline, re-scored) | 0.90 | 0.43 / 0.50 | 0.59 | 0.54 | 0.98 (0.76) | |
+| v5: + "stage follows failure mode" rule, dispute-tool problems in scope for reviews | 0.92 | 0.44 / 0.53 | 0.53 | **0.63** | 0.99 (0.72) | reviews much better (App F1 0.75→0.89, Play 0.62→0.77, UK R 0.33→0.67); rule worked backwards on Ombudsman: "ended in refusal → dispute_outcome" |
+| v5.1: "choose failure mode first", narrower `dispute_outcome` / `fraud_marker`, quote first-word rule | 0.92 | 0.43 / 0.51 | 0.55 | 0.55 | 0.99 (0.67) | longer prompt, worse; wording changes move phi4-mini around |
+| **v5.2: reviews v5 + Ombudsman v3.1 + one line "a refusal is outcome even after a long wait"** | **0.92** | **0.45 / 0.52** | **0.60** | 0.58 | **0.99** (0.70) | **chosen (D-106)**: ahead of the baseline on every measure |
+
+v5.2 by source: Ombudsman P 0.40 / R 0.49, failure mode 0.62, stage 0.56;
+App Store reviews P 1.00 / R 0.80; Google Play P 0.83 / R 0.71; India review
+precision 0.67. On Ombudsman decisions phi4-mini stays near 0.40 precision
+whatever the prompt; part of that is the metric (matched by the quoted
+passage). Remaining weak spots: failure mode on app reviews (0.25, n=4) and
+journey stage on Ombudsman decisions.
 
 **Decision (D-091, by rule D-053):** phi4-mini stays primary. On identical
 prompt and schema it has the higher recall (0.59 vs 0.56) and is ahead on

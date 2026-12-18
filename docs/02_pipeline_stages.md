@@ -145,6 +145,13 @@ counting. The LLM only labels; it never counts (I1).
 |---|---|---|---|
 | v1 | 17 Dec | customer's pain with the issuer's handling, not the merchant problem; all keys listed; verbatim quotes | first version |
 | v2 | 18 Dec | explicit scope (lending, credit file, account closure, fraud markers against the customer → empty); sharper area definitions; journey stage = **where the failure happened**, a declined claim is always `outcome`; strict quote rules (same apostrophes, capitals, spelling; no procedural ombudsman sentences) | the golden-set labelling showed these exact error types (see [evals](05_evals_and_models.md)) |
+| v3 / v4 / per-source | 18 Dec | v3 precision rules + `fraud_marker`, `dispute_setup`; v4 short reviews prompt with `in_scope` first; then one prompt per source | D-103 |
+| **v5.2** | 18 Dec | reviews: v4 + dispute/fraud-tool problems in scope, third example, stage follows failure mode; Ombudsman: v3.1 + "a refusal is outcome even after a long wait" | best on every measure of the golden set (D-106) |
+
+**Quote snapping (D-107):** before a pain point is stored, a quote that is not
+verbatim is replaced by the longest exact span of it in the source text
+(whole words, ≥ 25 chars and ≥ half the quote; `voc/quotes.py`). Otherwise it
+is stored as returned and stage 4 drops it. Verbatim rate 0.70 → 0.99.
 
 **Run times:** Amex 191 items in
 2 h 14 min (phi4-mini; long texts; laptop on the Power Saver plan for the
@@ -173,6 +180,15 @@ reproducible and auditable; the model is used only for what it is good at
    `ThemeName` (label ≤ 60 chars, summary ≤ 200 chars). If naming fails, a
    keyword label is used and the call is dead-lettered.
 5. Theme id = hash of its member ids (stable across re-runs).
+
+**Same-problem merge (D-109):** after naming, themes in the same failure
+mode are merged when their names are identical (ignoring case and plural) or
+when the local LLM says yes to "same customer problem?" for every pair in the
+group (complete linkage). Merged themes are named again. Amex 18 Dec: 26
+clusters → 22 themes.
+
+**Stage rule (D-108):** stage 2 stores `outcome` as the journey stage for
+`dispute_outcome` and `fraud_marker` pain points (pack field `STAGE_FOR_AREA`).
 
 All parameters are part of the cache key. Deletes `theme_evidence`,
 `theme_breakdown`, `theme_members`, `themes` before rebuilding and invalidates

@@ -14,7 +14,8 @@ Fallback: llm.complete_ex tries the primary model, then each fallback model
 (VOC_FALLBACK_MODELS). The answering model is stored on the checkpoint and on
 each pain point (`extracted_by`), so fallback answers stay auditable.
 
-Quotes are stored as returned; stage 4 enforces verbatim-ness. The prompt shows
+Quotes are snapped to the longest exact span of the source text (voc.quotes,
+D-107) before storing; stage 4 still enforces verbatim-ness. The prompt shows
 the model the REDACTED text, so stored quotes are privacy-safe by construction.
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from .. import db, domains, llm
+from .. import db, domains, llm, quotes
 
 STAGE = "s2_extract"
 DEPS = ["s1_clean"]
@@ -63,7 +64,8 @@ def input_hash(conn: sqlite3.Connection) -> str:
     parts = []
     for key, v in sorted(_variants().items()):
         parts += [str(key), v.version, json.dumps(v.schema.model_json_schema(), sort_keys=True)]
-    return db.content_hash(body, NEEDS_MODEL, *parts)
+    stage_rules = sorted(getattr(domains.active(), "STAGE_FOR_AREA", {}).items())
+    return db.content_hash(body, NEEDS_MODEL, quotes.VERSION, stage_rules, *parts)
 
 
 def run(conn: sqlite3.Connection) -> dict:
@@ -86,7 +88,7 @@ def run(conn: sqlite3.Connection) -> dict:
         template, version, schema = v.template, v.version, v.schema
         key = db.content_hash(text, version, model)
         saved = conn.execute(
-            "SELECT result FROM s2_checkpoint WHERE item_id=? AND key=?", (item_id, key)
+            "SELECT result, model FROM s2_checkpoint WHERE item_id=? AND key=?", (item_id, key)
         ).fetchone()
         if saved is not None:
             result = schema.model_validate_json(saved["result"])
@@ -121,8 +123,9 @@ def run(conn: sqlite3.Connection) -> dict:
                     pp.issue,
                     pp.feature_area,
                     pp.severity,
-                    pp.quote,
-                    getattr(pp, "journey_stage", None),  # only packs with stages
+                    quotes.snap(pp.quote, text),
+                    domains.stage_for(pack, pp.feature_area,  # D-108
+                                      getattr(pp, "journey_stage", None)),
                     answered_by,
                 ),
             )

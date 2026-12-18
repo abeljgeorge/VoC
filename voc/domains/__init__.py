@@ -112,3 +112,9 @@ def accepted_pain_points(result) -> list:
     if getattr(result, "in_scope", True) is False:
         return []
     return list(result.pain_points)
+
+
+def stage_for(pack: ModuleType, feature_area: str, stage: str | None) -> str | None:
+    """The journey stage to store: the pack's fixed stage for this failure mode
+    (STAGE_FOR_AREA, D-108) if it has one, else the model's answer."""
+    return getattr(pack, "STAGE_FOR_AREA", {}).get(feature_area, stage)
