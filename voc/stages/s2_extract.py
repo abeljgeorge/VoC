@@ -29,33 +29,47 @@ DEPS = ["s1_clean"]
 NEEDS_MODEL = llm.LOCAL_MODEL
 
 
-def _prompt() -> tuple[str, str]:
-    """(template, version) for the active pack. Prompt text is part of the
-    cache key: edit the prompt (or the taxonomy it must list) -> re-run (I5)."""
-    template = domains.prompt(domains.active(), "s2_extract.md")
-    return template, db.content_hash(template)[:12]
+class _Variant:
+    """One (prompt, schema) pair. Packs may give each source its own prompt
+    and scope gate (domains.s2_variant, D-103)."""
+
+    def __init__(self, pack, filename: str, gate: bool):
+        self.template = domains.prompt(pack, filename)
+        self.schema = domains.extraction_model(pack.NAME, gate)
+        # Prompt text is part of the cache key: edit the prompt (or the
+        # taxonomy it must list) -> re-run (I5).
+        self.version = db.content_hash(
+            filename, self.template,
+            json.dumps(self.schema.model_json_schema(), sort_keys=True))[:12]
+
+
+def _variants() -> dict[tuple[str, bool], _Variant]:
+    pack = domains.active()
+    return {v: _Variant(pack, *v) for v in domains.s2_variants(pack)}
 
 
 def _rows(conn: sqlite3.Connection):
     return conn.execute(
-        "SELECT id, text_redacted FROM clean_items WHERE is_duplicate=0 ORDER BY id"
+        """SELECT c.id, c.text_redacted, i.source FROM clean_items c
+           JOIN items i ON i.id = c.id WHERE c.is_duplicate=0 ORDER BY c.id"""
     ).fetchall()
 
 
 def input_hash(conn: sqlite3.Connection) -> str:
     rows = _rows(conn)
-    body = db.digest_rows((r["id"], r["text_redacted"]) for r in rows)
-    # The output schema is part of the contract: a change to it (e.g. a new
-    # field limit) must re-run.
-    schema = domains.extraction_model(domains.active().NAME)
-    return db.content_hash(body, _prompt()[1], NEEDS_MODEL,
-                           json.dumps(schema.model_json_schema(), sort_keys=True))
+    body = db.digest_rows((r["id"], r["source"], r["text_redacted"]) for r in rows)
+    # Every prompt and output schema is part of the contract (a new field
+    # limit or prompt edit must re-run).
+    parts = []
+    for key, v in sorted(_variants().items()):
+        parts += [str(key), v.version, json.dumps(v.schema.model_json_schema(), sort_keys=True)]
+    return db.content_hash(body, NEEDS_MODEL, *parts)
 
 
 def run(conn: sqlite3.Connection) -> dict:
     rows = _rows(conn)
-    template, version = _prompt()
-    schema = domains.extraction_model(domains.active().NAME)
+    pack = domains.active()
+    variants = _variants()
     # Idempotent rebuild. theme_members references pain_points (FK), so clear it
     # first and invalidate stage 3, whose output that was (db.invalidate).
     conn.execute("DELETE FROM theme_members")
@@ -68,6 +82,8 @@ def run(conn: sqlite3.Connection) -> dict:
     n_points = n_fail = n_reused = n_fallback = 0
     for row in rows:
         item_id, text = row["id"], row["text_redacted"]
+        v = variants[domains.s2_variant(pack, row["source"])]
+        template, version, schema = v.template, v.version, v.schema
         key = db.content_hash(text, version, model)
         saved = conn.execute(
             "SELECT result FROM s2_checkpoint WHERE item_id=? AND key=?", (item_id, key)
@@ -93,7 +109,7 @@ def run(conn: sqlite3.Connection) -> dict:
                 (item_id, key, result.model_dump_json(), db._now(), answered_by),
             )
 
-        for pp in result.pain_points:
+        for pp in domains.accepted_pain_points(result):
             conn.execute(
                 """INSERT OR REPLACE INTO pain_points
                    (id, item_id, issue, feature_area, severity, quote, journey_stage,

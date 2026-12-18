@@ -67,8 +67,14 @@ def run(fixture: Path, embedder) -> dict:
     issues = [r["issue"] for r in rows]
     emb = embedder.encode([f"query: {t}" for t in issues], batch_size=32,
                           normalize_embeddings=True, show_progress_bar=False)
-    topics, _, _ = s3_themes._cluster(issues, emb)
-    return score(topics, [r["gold"] for r in rows])
+    # Two-level mode (stage 3's default, D-102) needs a failure mode per row:
+    # fixtures with an `area` column use it (= a perfect stage 2, an upper bound).
+    areas = [r["area"] for r in rows] if rows and "area" in rows[0] else None
+    if s3_themes.BY_AREA and areas:
+        topics, _, _ = s3_themes.cluster_by_area(issues, emb, areas)
+    else:
+        topics, _, _ = s3_themes._cluster(issues, emb)
+    return score([str(t) for t in topics], [r["gold"] for r in rows])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -79,7 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     fixtures = [Path(f) for f in args.fixture] if args.fixture else FIXTURES
 
     embedder = models.ensure(models.EMBEDDER)
-    params = (f"min_cluster={s3_themes.MIN_CLUSTER_SIZE} umap_nn={s3_themes.UMAP_NEIGHBORS} "
+    params = (f"by_area={int(s3_themes.BY_AREA)} min_split={s3_themes.MIN_GROUP_TO_SPLIT} "
+              f"min_cluster={s3_themes.MIN_CLUSTER_SIZE} umap_nn={s3_themes.UMAP_NEIGHBORS} "
               f"umap_dim={s3_themes.UMAP_COMPONENTS} seed={s3_themes.SEED} embed={config.EMBED_MODEL}")
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -91,9 +98,7 @@ def main(argv: list[str] | None = None) -> int:
                     f"[{params}] {args.label}")
             print(line)
             for t, top in s["table"].items():
-                size = sum(c for _, c in top)
-                print(f"    theme {t:>3}: " + ", ".join(f"{g} {c}" for g, c in top)
-                      + ("" if size else ""))
+                print(f"    theme {t}: " + ", ".join(f"{g} {c}" for g, c in top))
             with RESULTS.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
     finally:

@@ -2,8 +2,10 @@
 
 Taxonomy = the failure modes from the Amex dispute-experience case study
 (status clarity, fraud-vs-dispute routing, evidence traceability, channel
-handoff, transaction clarity), plus `dispute_outcome` because ombudsman
-decisions are dominated by customers contesting the result itself.
+handoff, transaction clarity), plus three found in the data: `dispute_outcome`
+(ombudsman decisions are dominated by customers contesting the result),
+`dispute_setup` (issuer set the dispute up wrongly, D-101) and `fraud_marker`
+(customer treated as the fraudster, e.g. CIFAS, D-100).
 
 Journey stages = the case study's five stages, plus `outcome` (after the
 issuer has decided), so every pain point lands on the slide-2 grid.
@@ -50,6 +52,16 @@ SOURCE_IDS = {
     },
 }
 
+# Stage 2 prompts per text type (D-103). Ombudsman decisions use
+# s2_extract.md; short app reviews use their own prompt, which first answers
+# "in scope?" (most reviews that say "fraud" or "scam" are insults about points
+# or fees, not fraud reports).
+SCOPE_GATE = False
+S2_VARIANTS = {
+    "app_review": ("s2_extract_reviews.md", True),
+    "play_review": ("s2_extract_reviews.md", True),
+}
+
 FEATURE_AREAS = {
     "transaction_clarity": "customer can't identify or understand a charge: unrecognised "
                            "merchant descriptor, pending vs posted, amount or date confusion",
@@ -61,9 +73,14 @@ FEATURE_AREAS = {
                       "temporary credit reversed without explanation",
     "channel_handoff": "passed between phone / chat / app / letters, repeating the story, "
                        "agents without context, can't reach the right team",
+    "dispute_setup": "the issuer set the dispute up wrongly: wrong reason code, wrong "
+                     "amount, wrong or missing transactions, not warned of the "
+                     "consequences of disputing (D-101)",
     "dispute_outcome": "customer disagrees with the decision: chargeback or Section 75 "
                        "claim declined, liability placed on the customer, refund refused",
-    "other": "a real pain point that fits none of the above (fees, credit file, service tone)",
+    "fraud_marker": "the customer treated as the fraudster: a fraud marker (e.g. CIFAS) "
+                    "lodged against them, or the issuer refusing to remove it (D-100)",
+    "other": "a real dispute / fraud servicing pain point that fits none of the above",
 }
 
 JOURNEY_STAGES = {

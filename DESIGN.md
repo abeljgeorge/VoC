@@ -259,6 +259,7 @@ A pack is `voc/domains/<name>.py` plus `voc/prompts/<name>/`:
 | `text_sources()` | loaders → `items` |
 | `structured_sources()` | loaders → `public_complaints` |
 | `stats_sources()` | optional: loaders → `public_complaint_stats` (published aggregates) |
+| `SCOPE_GATE`, `S2_VARIANTS` | optional: per-source stage-2 prompt and an `in_scope` field answered first (code drops pain points if false) |
 
 `domains.prompt()` refuses an `s2_*` prompt that doesn't mention every
 taxonomy and journey key, so the prompt's hash also fingerprints the taxonomy.

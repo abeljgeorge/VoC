@@ -15,19 +15,22 @@ fos_DRN-5417793,Section 75 refused because purchase was on a charge card,dispute
 fos_DRN-5447356,Reported fraud treated as a merchant dispute instead,fraud_routing,pick_reason
 fos_DRN-5447356,Repeatedly asked for information the customer did not have,evidence_traceability,send_evidence
 fos_DRN-5447356,Refund of disputed transactions refused,dispute_outcome,outcome
+fos_DRN-5579687,Fraud marker lodged after one missed payment and not removed,fraud_marker,outcome
 fos_DRN-5780693,Fraud refund re-debited after account closure without warning,status_clarity,outcome
 fos_DRN-5780693,Interest and debt collection on the re-debited fraud credit,other,outcome
+fos_DRN-6058262,Fraud marker disproportionate to an altered bank statement,fraud_marker,outcome
 fos_DRN-6146398,Agent wrongly said the disputed payment would not go through,channel_handoff,choose_channel
 fos_DRN-6146398,Section 75 claim declined,dispute_outcome,outcome
 fos_DRN-6146398,Promised callback never happened,channel_handoff,wait_and_check
 fos_DRN-6146398,Emails to complaints contact not answered,channel_handoff,wait_and_check
 fos_DRN-6146398,Vulnerability (disability) not considered,other,wait_and_check
+fos_DRN-6273099,Fraud marker lodged without meeting the evidence threshold,fraud_marker,outcome
 fos_DRN-6288064,Section 75 and chargeback for subscription refused,dispute_outcome,outcome
 fos_DRN-6295626,Chargeback dropped after merchant defended it,dispute_outcome,outcome
 fos_DRN-6295626,Section 75 claim refused,dispute_outcome,outcome
 fos_DRN-6317072,Chargeback resolved in merchant's favour,dispute_outcome,outcome
 fos_DRN-6317072,Wrongly told claim was resolved in her favour while still under review,status_clarity,wait_and_check
-fos_DRN-6331954,Chargeback raised for the full amount though only part was disputed,other,pick_reason
+fos_DRN-6331954,Chargeback raised for the full amount though only part was disputed,dispute_setup,pick_reason
 fos_DRN-6331954,Agents could not find the merchant refund on the account,transaction_clarity,wait_and_check
 fos_DRN-6334224,Chargeback dropped after hotel rejected it,dispute_outcome,outcome
 fos_DRN-6334224,Section 75 misrepresentation claim refused,dispute_outcome,outcome
@@ -36,8 +39,8 @@ fos_DRN-6352319,Customer's counter-evidence against merchant defence not conside
 fos_DRN-6352319,Large unusual payment not queried before approval,fraud_routing,find_charge
 fos_DRN-6352319,Further subscription charge allowed after customer disputed the merchant,other,outcome
 fos_DRN-6363894,Section 75 claim for faulty mattress rejected,dispute_outcome,outcome
-fos_DRN-6380111,Not warned the merchant could suspend the ticket if disputed,other,pick_reason
-fos_DRN-6380111,Chargeback raised on only one of the two tickets; multiple disputes in error,other,pick_reason
+fos_DRN-6380111,Not warned the merchant could suspend the ticket if disputed,dispute_setup,pick_reason
+fos_DRN-6380111,Chargeback raised on only one of the two tickets; multiple disputes in error,dispute_setup,pick_reason
 fos_DRN-6383717,Chargeback not pursued for poor holiday accommodation,dispute_outcome,outcome
 fos_DRN-6383717,Evidence gathered on Amex's advice later judged insufficient,evidence_traceability,send_evidence
 fos_DRN-6390825,Unauthorised payment handled as a merchant chargeback,fraud_routing,pick_reason
@@ -47,6 +50,7 @@ fos_DRN-6390825,Told investigation was ongoing after refund had already been mad
 fos_DRN-6390825,Fraud claim took months to investigate,status_clarity,wait_and_check
 fos_DRN-6404515,"Told claim was resolved, then account re-debited",status_clarity,outcome
 fos_DRN-6404515,Asked for an independent report after chargeback failed,evidence_traceability,send_evidence
+fos_DRN-6466021,Fraud marker kept though a friend altered the statements,fraud_marker,outcome
 fos_DRN-6480063,Poor handling of unauthorised-payment dispute,fraud_routing,wait_and_check
 fos_DRN-6497030,Cannot dispute an unrecognised pending transaction until it clears,transaction_clarity,choose_channel
 fos_DRN-6550498,Unauthorised transactions by ex-partner barely addressed,fraud_routing,wait_and_check
@@ -67,7 +71,7 @@ fos_DRN-6578468,Section 75 claim not assessed until a declaration form was retur
 fos_DRN-6578468,Chargeback and Section 75 claim declined,dispute_outcome,outcome
 fos_DRN-6584349,Chargeback for accommodation without water rejected,dispute_outcome,outcome
 fos_DRN-6584349,Customer's message evidence not acknowledged in merchant's defence,evidence_traceability,send_evidence
-fos_DRN-6584349,Chargeback raised under the wrong reason code,other,pick_reason
+fos_DRN-6584349,Chargeback raised under the wrong reason code,dispute_setup,pick_reason
 fos_DRN-6584349,Slow replies and no clarity on how the dispute was assessed,status_clarity,wait_and_check
 fos_DRN-6638306,Refund for unsatisfactory wedding package declined,dispute_outcome,outcome
 fos_DRN-6646329,Chargeback for seat fees closed in airline's favour,dispute_outcome,outcome
@@ -80,3 +84,10 @@ fos_DRN-6649454,Wrong information about claim progress and timescales,status_cla
 fos_DRN-6662792,Section 75 claim for flooring losses declined,dispute_outcome,outcome
 fos_DRN-6662792,Customer's own account of the installation not relied on,evidence_traceability,send_evidence
 fos_DRN-6667023,Section 75 claim for hotel booked via platform rejected,dispute_outcome,outcome
+gp_gb_37e77c70-dfc5-4b02-bf8a-a077540ec4cc,Fraudulent charges not reimbursed weeks after reporting,status_clarity,wait_and_check
+gp_gb_4a6e4259-8741-42b9-969c-5e36ca8550ea,Cannot raise a dispute in the app,channel_handoff,choose_channel
+gp_gb_f24d53eb-60f7-4a28-ab28-d8d8aa444478,No notification when a dispute closes,status_clarity,wait_and_check
+gp_in_c4f00e88-3f8a-4354-b437-9181455be2c6,"Fraud report refused, told nothing can be done",fraud_routing,outcome
+gp_in_f8ec94b3-1c1d-4492-b2c4-7d0687eb68ce,No chat response for 12 hours when reporting fraud,channel_handoff,choose_channel
+gp_us_079905e1-061c-48df-82af-8014a4762a34,Held liable for charges after reporting a phishing scam,dispute_outcome,outcome
+gp_us_ab363b88-3e45-4fa0-ac5e-e31542cd4f9b,Hung up on twice when asking for a fraud supervisor,channel_handoff,wait_and_check

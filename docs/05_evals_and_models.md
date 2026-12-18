@@ -106,6 +106,20 @@ quotes (39/331 in the full Amex run).
 Stage 4 drops non-verbatim quotes, so on qwen3 nearly half the evidence would
 be thrown away.
 
+**Prompt rounds on the 70-item golden set (18 Dec; labels updated for
+`fraud_marker` and `dispute_setup`, +20 Google Play / India items):**
+
+| Setup | Relevance P | Pain-point P / R | Failure mode | Stage | Verbatim | Notes |
+|---|---|---|---|---|---|---|
+| v2 (50 old items only) | 0.89 | 0.44 / 0.58 | 0.55 | 0.59 | 0.72 | reference |
+| v3: precision rules, new modes | 0.71 | 0.40 / 0.62 | 0.54 | 0.49 | 0.86 | scope rules ignored on reviews (India review P 0.15); example issue copied in 20% of answers |
+| v4: short, `in_scope` first, examples | 0.90 | 0.36 / 0.40 | 0.49 | 0.51 | 0.72 | reviews P 0.78, but Ombudsman P 0.32 |
+| **per-source: reviews v4 + Ombudsman v3.1** | **0.90** | 0.43 / 0.50 | **0.61** | 0.54 | 0.76 | chosen (D-103); no copied issues |
+
+On Ombudsman decisions phi4-mini stays near 0.40 precision whatever the
+prompt; part of that is the metric (matched by the quoted passage). The
+remaining weak spots: review recall (UK 0.33) and journey stage.
+
 **Decision (D-091, by rule D-053):** phi4-mini stays primary. On identical
 prompt and schema it has the higher recall (0.59 vs 0.56) and is ahead on
 failure mode, journey stage and verbatim quotes. qwen3:4b becomes the

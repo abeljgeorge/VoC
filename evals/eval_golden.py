@@ -33,7 +33,7 @@ import os
 import re
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,11 +83,21 @@ def load_sheet(domain: str) -> list[dict]:
     return [r for r in rows if r.get("reviewed", "").strip()]
 
 
-def run_model(rows, model: str, template: str, pack) -> tuple[dict, dict]:
-    """Extract for every row; cache answers per (model, prompt version)."""
-    schema = domains.extraction_model(pack.NAME)
-    # prompt + output schema: either changing means a fresh run
-    version = db.content_hash(template, json.dumps(schema.model_json_schema(), sort_keys=True))[:12]
+def run_model(rows, model: str, template: str | None, pack) -> tuple[dict, dict]:
+    """Extract for every row; cache answers per (model, prompt version).
+    template=None uses the pack's per-source prompts (domains.s2_variant);
+    a template string (--prompt-file) is used for every row."""
+    if template is not None:
+        variants = {None: (template, domains.extraction_model(pack.NAME))}
+        pick = lambda r: None                                   # noqa: E731
+    else:
+        variants = {v: (domains.prompt(pack, v[0]), domains.extraction_model(pack.NAME, v[1]))
+                    for v in domains.s2_variants(pack)}
+        pick = lambda r: domains.s2_variant(pack, r["source"])  # noqa: E731
+    # prompts + output schemas: any change means a fresh run
+    version = db.content_hash(*[part for k in sorted(variants, key=str) for part in
+                                (str(k), variants[k][0],
+                                 json.dumps(variants[k][1].model_json_schema(), sort_keys=True))])[:12]
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     cache_path = RUNS_DIR / f"{pack.NAME}__{model.replace(':', '_')}__{version}.jsonl"
     cache: dict[str, dict] = {}
@@ -103,9 +113,10 @@ def run_model(rows, model: str, template: str, pack) -> tuple[dict, dict]:
         for k, r in enumerate(todo, 1):
             t0 = time.perf_counter()
             try:
-                res = llm.complete(template.replace("{text}", r["text"]), schema,
+                tpl, schema = variants[pick(r)]
+                res = llm.complete(tpl.replace("{text}", r["text"]), schema,
                                    route="local", model=model)
-                pps, err = [p.model_dump() for p in res.pain_points], None
+                pps, err = [p.model_dump() for p in domains.accepted_pain_points(res)], None
             except llm.LLMError as exc:
                 pps, err = [], str(exc)[:300]
             rec = {"item_id": r["item_id"], "pain_points": pps, "error": err,
@@ -172,6 +183,8 @@ def main(argv=None) -> int:
     ap.add_argument("--baseline", action="store_true",
                     help="score the sheet's model_pain_points column (no model calls)")
     ap.add_argument("--label", help="row label in the results file")
+    ap.add_argument("--cache-file", help="score saved answers from a golden_runs .jsonl "
+                    "(no model calls); only the items in it are scored")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -182,7 +195,14 @@ def main(argv=None) -> int:
         print("no reviewed rows in the golden sheet")
         return 1
 
-    if args.baseline:
+    if args.cache_file:
+        preds = {}
+        for line in Path(args.cache_file).read_text(encoding="utf-8").splitlines():
+            rec = json.loads(line)
+            preds[rec["item_id"]] = rec
+        rows = [r for r in rows if r["item_id"] in preds]
+        label = args.label or f"saved answers {Path(args.cache_file).stem}"
+    elif args.baseline:
         preds = {r["item_id"]: {"pain_points": json.loads(r["model_pain_points"] or "[]")}
                  for r in rows}
         label = args.label or "baseline (pipeline output)"
@@ -190,16 +210,26 @@ def main(argv=None) -> int:
         if not args.model:
             ap.error("--model is required unless --baseline")
         template = (Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file
-                    else domains.prompt(pack, "s2_extract.md"))
+                    else None)
         preds, meta = run_model(rows, args.model, template, pack)
         label = args.label or f"{args.model} prompt {meta['version']}"
 
     s = score(rows, preds)
-    line = report(label, s)
-    print("\n" + line)
+    line = report(f"{label} [n={len(rows)}]", s)
+    # Per-segment scores: each source, and each market among reviews.
+    segments = defaultdict(list)
+    for r in rows:
+        segments[r["source"]].append(r)
+        if r["source"] != "ombudsman_decision":
+            segments[f"reviews/{r['market']}"].append(r)
+    seg_lines = [report(f"  {k} [n={len(v)}]", score(v, preds))
+                 for k, v in sorted(segments.items())]
+    print("\n" + line + "\n" + "\n".join(seg_lines))
     RESULTS.mkdir(parents=True, exist_ok=True)
     with (RESULTS / f"golden_{args.domain}.txt").open("a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M  ") + line + "\n")
+        for sl in seg_lines:
+            f.write(" " * 18 + sl + "\n")
     return 0
 
 

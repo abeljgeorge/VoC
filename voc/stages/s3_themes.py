@@ -34,8 +34,16 @@ UMAP_COMPONENTS = 5
 SEED = 42
 N_REPRESENTATIVES = 8   # members shown to the LLM per theme
 N_KEYWORDS = 6
+# Two-level themes (D-102): first group pain points by their failure mode
+# (stage-2 feature_area = the case study's failure modes + additions), then
+# cluster WITHIN each failure mode. Every theme then belongs to exactly one
+# failure mode. A failure mode with fewer than MIN_GROUP_TO_SPLIT pain points
+# stays one theme (UMAP/HDBSCAN are unreliable on tiny groups).
+BY_AREA = os.environ.get("VOC_S3_BY_AREA", "1") == "1"
+MIN_GROUP_TO_SPLIT = int(os.environ.get("VOC_S3_MIN_SPLIT", "15"))
 
-_PARAMS = (MIN_CLUSTER_SIZE, UMAP_NEIGHBORS, UMAP_COMPONENTS, SEED, N_REPRESENTATIVES)
+_PARAMS = (MIN_CLUSTER_SIZE, UMAP_NEIGHBORS, UMAP_COMPONENTS, SEED, N_REPRESENTATIVES,
+           BY_AREA, MIN_GROUP_TO_SPLIT)
 
 
 def _prompt() -> tuple[str, str]:
@@ -78,18 +86,18 @@ def run(conn: sqlite3.Connection) -> dict:
     emb = embedder.encode([f"query: {t}" for t in issues], batch_size=32,
                           normalize_embeddings=True, show_progress_bar=False)
 
-    # --- 2. cluster ----------------------------------------------------------
-    topics, keywords, n_outliers = _cluster(issues, emb)
+    # --- 2. cluster (within each failure mode when BY_AREA) -------------------
+    topics, keywords, n_outliers = cluster_by_area(issues, emb, areas)
 
     # --- 3. name each cluster (swap embedder -> LLM, I6) ---------------------
     models.ensure(llm.LOCAL_MODEL)
-    by_topic: dict[int, list[int]] = {}
+    by_topic: dict[tuple, list[int]] = {}
     for i, t in enumerate(topics):
         by_topic.setdefault(t, []).append(i)
 
     n_name_fail = 0
     # Largest first so theme order in the DB is meaningful when browsing.
-    for topic, idx in sorted(by_topic.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+    for topic, idx in sorted(by_topic.items(), key=lambda kv: (-len(kv[1]), str(kv[0]))):
         member_ids = sorted(ids[i] for i in idx)
         theme_id = "th_" + db.content_hash(*member_ids)[:10]
         reps = _representatives(idx, emb, issues)
@@ -127,6 +135,32 @@ def run(conn: sqlite3.Connection) -> dict:
         "themes": len(by_topic),
         "outliers_reassigned": n_outliers,
     }
+
+
+def cluster_by_area(docs: list[str], emb, areas: list[str] | None):
+    """Level 1 = failure mode, level 2 = BERTopic within it. Returns topics as
+    (area, n) keys, keywords per key, and the number of reassigned outliers.
+    With BY_AREA off (or no areas), clusters everything together."""
+    if not BY_AREA or areas is None:
+        topics, kw, n_out = _cluster(docs, emb)
+        return ([("all", int(t)) for t in topics],
+                {("all", int(t)): v for t, v in kw.items()}, n_out)
+    topics: list = [None] * len(docs)
+    keywords: dict = {}
+    n_out = 0
+    for area in sorted(set(areas)):
+        idx = [i for i, a in enumerate(areas) if a == area]
+        if len(idx) < MIN_GROUP_TO_SPLIT:
+            for i in idx:
+                topics[i] = (area, 0)
+            keywords[(area, 0)] = []
+            continue
+        sub, kw, n = _cluster([docs[i] for i in idx], emb[idx])
+        n_out += n
+        for i, t in zip(idx, sub):
+            topics[i] = (area, int(t))     # numpy ints -> int, so keys compare as text too
+        keywords.update({(area, int(t)): v for t, v in kw.items()})
+    return topics, keywords, n_out
 
 
 def _cluster(docs: list[str], emb):

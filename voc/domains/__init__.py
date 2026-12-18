@@ -59,9 +59,12 @@ def prompt(pack: ModuleType, filename: str) -> str:
 
 
 @lru_cache(maxsize=None)
-def extraction_model(name: str) -> type[BaseModel]:
-    """The stage-2 contract for a pack, generated from its taxonomy."""
+def extraction_model(name: str, scope_gate: bool | None = None) -> type[BaseModel]:
+    """The stage-2 contract for a pack, generated from its taxonomy.
+    scope_gate: add the `in_scope` field (default: the pack's SCOPE_GATE)."""
     pack = get(name)
+    if scope_gate is None:
+        scope_gate = getattr(pack, "SCOPE_GATE", False)
 
     fields: dict = {
         "issue": (str, Field(max_length=120, description="Short normalized problem statement.")),
@@ -75,7 +78,37 @@ def extraction_model(name: str) -> type[BaseModel]:
     if pack.JOURNEY_STAGES:
         fields["journey_stage"] = (Literal[tuple(pack.JOURNEY_STAGES)], ...)
     point = create_model(f"PainPoint_{name}", **fields)
-    return create_model(
-        f"ExtractionResult_{name}",
-        pain_points=(list[point], Field(default_factory=list)),
-    )
+    result_fields: dict = {}
+    if scope_gate:
+        # Asked FIRST (field order = generation order): the model commits to
+        # "is this in scope at all?" before it may list anything (D-103).
+        result_fields["in_scope"] = (bool, Field(description=
+            "true only if the text is about the pack's subject; if false, pain_points is empty"))
+    result_fields["pain_points"] = (list[point], Field(default_factory=list))
+    suffix = "_gated" if scope_gate else ""
+    return create_model(f"ExtractionResult_{name}{suffix}", **result_fields)
+
+
+def s2_variant(pack: ModuleType, source: str) -> tuple[str, bool]:
+    """(prompt file, scope gate) for one source. Packs can give different
+    text types their own prompt via S2_VARIANTS = {source: (file, gate)};
+    anything not listed uses s2_extract.md with the pack's SCOPE_GATE (D-103)."""
+    v = getattr(pack, "S2_VARIANTS", {}).get(source)
+    return v if v else ("s2_extract.md", getattr(pack, "SCOPE_GATE", False))
+
+
+def s2_variants(pack: ModuleType) -> list[tuple[str, bool]]:
+    """Every distinct (prompt file, gate) the pack uses, default first."""
+    out = [("s2_extract.md", getattr(pack, "SCOPE_GATE", False))]
+    for v in getattr(pack, "S2_VARIANTS", {}).values():
+        if v not in out:
+            out.append(v)
+    return out
+
+
+def accepted_pain_points(result) -> list:
+    """The pain points to keep from an extraction result: none if the model
+    said the text is out of scope (scope gate), else all of them."""
+    if getattr(result, "in_scope", True) is False:
+        return []
+    return list(result.pain_points)
