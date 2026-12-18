@@ -26,35 +26,34 @@ recommendation and verified customer quotes (not shown here). How to read it:
 ## How it works
 
 Eight stages run by a small orchestrator. Five are AI agents (local models,
-blue below); the rest is plain code. Every stage reads and writes one SQLite
+blue below); the rest is plain code (white) or data (grey). Every stage reads and writes one SQLite
 file, and the orchestrator skips any stage whose inputs did not change.
 
 ```mermaid
-flowchart LR
-  subgraph SRC["Public sources"]
-    direction TB
-    FOS["Ombudsman decisions (UK)"]
-    APP["App Store reviews"]
-    PLAY["Google Play reviews"]
-    CFPB["CFPB complaints (US, counts only)"]
-    IND["Amex India complaint reports"]
-  end
-  COL["Collect<br/>polite, network"] --> RAW[("raw/ files")]
-  SRC --> COL
-  subgraph ORCH["Orchestrator: cache · one model at a time · run log · dead letters"]
-    S0["0 Ingest"] --> S1["1 Clean + redact"] --> S2["2 Extract pain points<br/>phi4-mini → qwen3:4b fallback"]
-    S2 --> S3["3 Themes<br/>e5-small + BERTopic + phi4-mini"] --> S4["4 Evidence<br/>counts, verified quotes"]
+flowchart TB
+  FOS["Ombudsman decisions (UK)"] --> COL
+  APP["App Store reviews"] --> COL
+  PLAY["Google Play reviews"] --> COL
+  CFPB["CFPB complaints (US, counts only)"] --> COL
+  IND["Amex India complaint reports"] --> COL
+  COL["Collect: polite, needs network"] --> RAW["raw/ files"]
+  RAW --> S0
+  subgraph ORCH["Orchestrator: cache, one model at a time, run log, dead letters"]
+    S0["0 Ingest"] --> S1["1 Clean and redact"]
+    S1 --> S2["2 Extract pain points<br/>phi4-mini, fallback qwen3:4b"]
+    S2 --> S3["3 Themes<br/>e5-small + BERTopic + phi4-mini"]
+    S3 --> S4["4 Evidence<br/>counts, verified quotes"]
     S2 --> S5["5 Customer reactions<br/>phi4-mini"]
-    S4 --> S6["6 Recommend<br/>phi4-mini (Groq later)"]
+    S4 --> S6["6 Recommend<br/>phi4-mini, Groq later"]
     S5 --> S6
-    S6 --> S7["7 Critic<br/>qwen3:4b (Gemini later)"]
+    S6 --> S7["7 Critic<br/>qwen3:4b, Gemini later"]
     S7 -.->|rejected: revise up to 2x| S6
   end
-  RAW --> S0
-  S7 --> EXP["Export<br/>no model"] --> DASH["dashboard.html<br/>pipeline.html"]
+  S7 --> EXP["Export: no model"]
+  EXP --> DASH["dashboard.html and pipeline.html"]
   classDef agent fill:#eef5fe,stroke:#257de0,color:#191919
   classDef code fill:#ffffff,stroke:#9a9a9a,color:#191919
-  classDef data fill:#fafaf8,stroke:#9a9a9a,stroke-dasharray:4 3,color:#191919
+  classDef data fill:#f5f5f3,stroke:#9a9a9a,color:#191919
   class S2,S3,S5,S6,S7 agent
   class COL,S0,S1,S4,EXP code
   class FOS,APP,PLAY,CFPB,IND,RAW,DASH data
