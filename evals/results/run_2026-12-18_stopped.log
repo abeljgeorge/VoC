@@ -1,0 +1,7 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+[s2_extract] retrying 1 failed item(s)
+=== run 5d4ed0380ea9 ===
+[s0_ingest] ok in 662 ms - items_ingested=332, out_of_window=4557, ombudsman_decision=167, app_review=31, play_review=134, items_removed=0, cfpb_complaint=4297, bank_disclosure=54
+    [s1] redactor: regex fallback (ModuleNotFoundError)
+[s1_clean] ok in 140 ms - cleaned=332, duplicates=0
+    [models] load phi4-mini
