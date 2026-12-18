@@ -6,7 +6,6 @@
 |---|---|---|
 | Spot-check ~10 golden-set rows (especially Ombudsman ones) | Turns the labels from "agreement with Claude" into a human-checked reference | D-066 |
 | Reddit API credentials (if Reddit is wanted) | Only route to early-journey and US text | D-016 |
-| Should requests for more compensation (from Ombudsman decisions) count as pain points? A 21-pain-point theme was mostly this | Scope; changes theme sizes | open |
 | Groq / Gemini API keys (for stages 6–7, or a cloud model for stage 2) | Stages 6–7 run locally without them (D-112); a stronger model is the main lever on extraction quality and recommendation quality | D-055, D-114 |
 
 ## 8.2 Next technical steps
@@ -18,7 +17,7 @@
 5. ~~Fix stage 3 on Amex~~: two-level themes (D-102) and same-problem merging (D-109) built.
 6. Install Presidio + spaCy so names are redacted by code.
 7. ~~Build stages 5–7, export and dashboard~~ done 18 Dec (D-111 to D-119). Next: label signals on the golden set (stage 5 is only spot-checked); review the 4 `needs_review` recommendations; wire Groq / Gemini when keys exist.
-10. **Compare with the case study** claim by claim (user: after the full pipeline is built).
+10. ~~Compare with the case study~~ done 18 Dec: `docs/11_case_study_comparison.md` (D-122). Follow-ups it found: collect the 2 cited Ombudsman decisions and older decisions (110 of 167 are Aug–Oct 2026); the pipeline missed the fraud routing in DRN-5447356.
 8. Optional: `OLLAMA_FLASH_ATTENTION` / `KV_CACHE_TYPE=q8_0` to fit more of the model on the GPU.
 9. Label real Amex themes (finer than failure modes) for the Amex clustering fixture.
 
