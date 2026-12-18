@@ -18,6 +18,7 @@ All times are India Standard Time (IST, UTC+5:30) unless marked UTC.
 | 7 | [Amex results (first run)](07_amex_results_v1.md) | What the first Amex card-disputes run found, with caveats |
 | 8 | [Open items](08_open_items.md) | What is not built yet, known weaknesses, next steps |
 | 9 | [**Decision log**](09_decision_log.md) | **Every decision (D-001…), who made it, alternatives, the reason, and its status** |
+| 10 | [Dashboard guide](10_dashboard_guide.md) | How a product manager uses the dashboard to find problems; what each number means |
 
 **Rule:** every new decision is added to the decision log, with its reason, in
 the same change that implements it.

@@ -1,7 +1,7 @@
 # 2. Pipeline stages
 
-The plan defines eight stages (0–7). Stages 0–4 are built; 5–7 and the
-dashboard are planned. Every built stage follows the same contract
+The plan defines eight stages (0–7). All eight and the dashboard are built
+(18 Dec). Every built stage follows the same contract
 (`DESIGN.md` §6.2):
 
 1. compute `input_hash` over its input rows plus anything that changes its
@@ -18,8 +18,8 @@ the failed stage.
 ```
 0 ingest ─▶ 1 clean ─┬─▶ 2 extract ─▶ 3 themes ─▶ 4 evidence ─┐
                      │                                          ├─▶ 6 recommend ⇄ 7 critic ─▶ dashboard
-                     └─▶ 5 churn ───────────────────────────────┘
-      built: 0–4          planned: 5, 6, 7, export, dashboard
+                     └─▶ 5 signals ─────────────────────────────┘
+      built: 0–7, export, dashboard
 ```
 
 ---
@@ -233,26 +233,71 @@ counts by year, sub-issue and company response.
 
 ---
 
-## Stage 5 — Churn signals — planned
+## Stage 5 — Customer-reaction signals (`s5_signals`) — built 18 Dec
 
-Regex first (`method='regex'`), then the LLM only on items regex did not flag.
-For Amex the planned flags are close account, cancel card, switch issuer and
-regulator escalation; the design will need adjusting because in Ombudsman data
-"escalation to the regulator" is true of every item.
+**What:** per in-scope item, which reactions the CUSTOMER shows: close account,
+cancel card, switch issuer, regulator escalation, compensation sought (D-110,
+D-111). Stored in `churn_flags` (method `keyword+llm`).
 
-## Stage 6 — Roadmap recommender — planned
+**How:** code finds sentences where the customer is the subject of the action
+("Mr/Mrs X …", "he/she …" in Ombudsman text, "I/we …" in reviews; D-118); the
+local model confirms on those snippets only; a flag needs both. Items with no
+such sentence get no model call. `regulator_escalation` is not asked for
+Ombudsman decisions (true of all of them).
 
-Cloud model (Groq). Input is a redacted JSON summary of themes, counts and
-churn flags only (I4). Every cited `theme_id` must exist.
+**18 Dec run:** 24 candidate items, 19 flags (compensation sought 11, cancel
+card 3, close account 2, regulator 2, switch 1). Spot-check ~11 / 14 right
+(misses: a letter's "we will be … cancelling your Card", one ambiguous). The
+first, broad-keyword version gave 67 flags, mostly the issuer's own actions.
+Not yet scored against labels.
 
-## Stage 7 — Critic — planned
+## Stage 6 — Recommender (`s6_recommend`) — built 18 Dec
 
-A different model family (Gemini) approves or rejects each recommendation with
-a reason (vague / uncited / unsupported). Rejected items loop back to stage 6
-at most twice, then go to a human review queue.
+**Code picks the themes** (D-117): the highest weighted-score theme of each
+failure mode, ranked by weighted score, top 5. **The model writes one
+recommendation per theme**, seeing only that theme's code-built summary
+(counts, markets, sources, severity, signals; no raw text, cloud-safe, I4) and
+6 of its pain points. The theme id is set by code. Numbers not present in the
+data are flagged (I1). **Model:** Groq when wired; until then phi4-mini.
 
-## Export + dashboard — planned
+## Stage 7 — Critic (`s7_critic`) — built 18 Dec
 
-`export.py` writes a trimmed, read-only bundle (themes, evidence, churn
-aggregates, recommendations; no raw text) for a Streamlit dashboard on a free
-host that never calls a model.
+Per recommendation: code checks first — invented numbers → `unsupported`,
+a title opening with a general aim (Improve / Enhance / Streamline …) →
+`vague` (D-119). Then the critic answers two yes/no checks against the cited
+theme only: `themes_match` (else `uncited`) and `supported` (else
+`unsupported`). Rejected → rewritten by the recommender with the reason, at
+most twice, then `needs_review`. Every verdict is stored per attempt.
+**Model:** Gemini when wired; until then qwen3:4b with reasoning on (a
+different family from the recommender; 12 / 12 on a critic test set, D-119).
+
+**18 Dec run:** 5 recommendations; 1 approved (fraud-marker review process),
+4 to human review (mostly `uncited` after two revisions).
+
+## Export + dashboard — built 18 Dec, redesigned 18 Dec
+
+`python -m voc.export --domain card_disputes` writes `exports/<pack>/bundle.json`
+and `exports/<pack>/dashboard.html`: one self-contained file (no server, no
+CDN, never calls a model) (D-113). The bundle carries one row per pain point
+(`points`: theme, failure mode, stage, severity, text) plus each text's
+source / market (`items`) and reaction flags (`item_flags`), so the page
+recounts everything as distinct texts under any filter (D-120).
+
+The page is built for a product manager finding problems:
+
+- **Filter bar:** market, source, high severity only; a focus label with ×.
+- **4 KPI tiles:** texts with a problem, distinct problems, % high severity,
+  customers reacting. All follow the filters.
+- **Where disputes break:** failure mode × journey stage heatmap. Click a
+  cell, a row or a column to focus the page on it.
+- **How customers react:** bars per reaction (compensation, cancel, close,
+  regulator, switch). Click one to see only those texts.
+- **Top problems:** themes ranked by evidence-weighted score, with a severity
+  mini-stack and a recommendation marker. Click one to open a side panel:
+  summary, 3 stats, markets, journey stages, reactions, recommendation with
+  the critic trail, verified quotes with links.
+- **Recommendations:** cards with critic status; hover for the reasoning,
+  click for the problem.
+- **Collapsed:** India RBI disclosure; sources and method.
+
+User guide: [10_dashboard_guide.md](10_dashboard_guide.md).

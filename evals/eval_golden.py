@@ -137,7 +137,8 @@ def score(rows, predictions: dict[str, dict]) -> dict:
     for r in rows:
         gold = json.loads(r["gold_pain_points"] or "[]")
         rec = predictions.get(r["item_id"], {"pain_points": []})
-        raw = rec["pain_points"]
+        raw = [p for p in rec["pain_points"]                   # D-114
+               if not domains.excluded(domains.active(), p["issue"])]
         # what the pipeline stores: snapped quote (D-107), pack stage rule (D-108)
         pred = [{**p, "quote": quotes.snap(p["quote"], r["text"]),
                  "journey_stage": domains.stage_for(domains.active(), p["feature_area"], p.get("journey_stage"))}

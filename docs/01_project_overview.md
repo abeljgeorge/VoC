@@ -10,9 +10,10 @@ act on. A pipeline of specialist stages:
 3. extracts atomic pain points with a local LLM,
 4. groups them into themes,
 5. counts the evidence and attaches verified, word-for-word quotes,
-6. (planned) flags churn signals, recommends roadmap items and has a second
-   model critique them,
-7. (planned) shows the result in a read-only dashboard.
+6. flags customer reactions (closing, cancelling, switching, escalating,
+   asking for compensation), recommends improvements and has a second model
+   family critique them,
+7. exports a read-only, self-contained HTML dashboard.
 
 It is an AI product-management portfolio project, built to run on one laptop
 with free tools.
@@ -85,7 +86,7 @@ A pack is one Python module, `voc/domains/<name>.py`, plus prompts in
 | `FEATURE_AREAS` | taxonomy for each pain point | 7 failure modes (see §2, stage 2) |
 | `JOURNEY_STAGES` | second tag on each pain point | 6 stages |
 | `SOURCE_WEIGHTS` | evidence confidence per source | Ombudsman 1.0, CFPB 0.6, app review 0.3 |
-| `CHURN_FLAGS` | attrition signals (stage 5) | close account, cancel card, switch issuer, regulator escalation |
+| `CHURN_FLAGS` | customer-reaction signals (stage 5) | close account, cancel card, switch issuer, regulator escalation, compensation sought |
 | `DATE_FROM` / `DATE_TO` | window applied in stage 0 | 2024-01-01 to 2026-12-31 |
 | `text_sources()` | loaders that become `items` | Ombudsman + App Store |
 | `structured_sources()` | loaders that become `public_complaints` | CFPB |

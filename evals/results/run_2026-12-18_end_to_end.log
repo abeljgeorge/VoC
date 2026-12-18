@@ -1,0 +1,24 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+=== run ccefb321cb70 ===
+[s0_ingest] cache hit (64b647295c) - skipped
+[s1_clean] cache hit (ee717560d0) - skipped
+    [models] load phi4-mini
+[s2_extract] ok in 1162 ms - items=332, pain_points=405, failed=0, answered_by_fallback=0, reused_from_checkpoint=332, excluded_as_reaction=18
+    [models] unload phi4-mini
+    [models] load embedder
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 3516.40it/s]
+2026-12-18 18:43:31,307 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:43:31,870 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+    [models] unload embedder
+    [models] load phi4-mini
+[s3_themes] ok in 83362 ms - attempted=16, failed=0, pain_points=404, clusters=14, themes=12, merged_away=2, merge_failed=0, outliers_reassigned=8
+    [models] unload phi4-mini
+[s4_evidence] ok in 35 ms - themes=12, quotes_verified=397, quotes_dropped=7, low_evidence_themes=0
+    [models] load phi4-mini
+[s5_signals] ok in 207099 ms - items=211, attempted=92, failed=0, flags=67
+[s6_recommend] ok in 43257 ms - themes_in=12, returned=4, recommendations=4, with_unsupported_numbers=0
+    [models] unload phi4-mini
+    [models] load qwen3:4b
+[s7_critic] ok in 15125 ms - recommendations=4, approved=4, needs_review=0, revisions=0, attempted=4, failed=0
+    [models] unload qwen3:4b

@@ -108,3 +108,17 @@
                     reviews/IN [n=13]                    relF1 1.00 (P 1.00 R 1.00)  ppF1 0.80 (P 0.67 R 1.00; 2/3 pred, 2 gold)  area 1.00  stage 1.00  faithful 1.00 (raw 0.33)  4s/item  errors 0
                     reviews/UK [n=9]                     relF1 0.80 (P 1.00 R 0.67)  ppF1 0.80 (P 1.00 R 0.67; 4/4 pred, 6 gold)  area 0.25  stage 0.50  faithful 1.00 (raw 1.00)  5s/item  errors 0
                     reviews/US [n=8]                     relF1 0.86 (P 1.00 R 0.75)  ppF1 0.86 (P 1.00 R 0.75; 3/3 pred, 4 gold)  area 0.67  stage 0.67  faithful 1.00 (raw 1.00)  5s/item  errors 0
+2026-12-18 18:41  v6 (one outcome per claim, compensation not a pp, status during case) [n=70] relF1 0.93 (P 0.92 R 0.94)  ppF1 0.44 (P 0.41 R 0.49; 45/111 pred, 92 gold)  area 0.62  stage 0.64  faithful 0.96 (raw 0.77)  16s/item  errors 0
+                    app_review [n=15]                    relF1 0.89 (P 1.00 R 0.80)  ppF1 0.89 (P 1.00 R 0.80; 4/4 pred, 5 gold)  area 0.00  stage 0.25  faithful 1.00 (raw 1.00)  4s/item  errors 0
+                    ombudsman_decision [n=40]            relF1 0.95 (P 0.90 R 1.00)  ppF1 0.40 (P 0.36 R 0.45; 36/99 pred, 80 gold)  area 0.67  stage 0.67  faithful 0.96 (raw 0.75)  25s/item  errors 0
+                    play_review [n=15]                   relF1 0.83 (P 1.00 R 0.71)  ppF1 0.67 (P 0.62 R 0.71; 5/8 pred, 7 gold)  area 0.80  stage 0.80  faithful 1.00 (raw 0.88)  5s/item  errors 0
+                    reviews/IN [n=13]                    relF1 1.00 (P 1.00 R 1.00)  ppF1 0.67 (P 0.50 R 1.00; 2/4 pred, 2 gold)  area 1.00  stage 1.00  faithful 1.00 (raw 0.75)  4s/item  errors 0
+                    reviews/UK [n=9]                     relF1 0.80 (P 1.00 R 0.67)  ppF1 0.73 (P 0.80 R 0.67; 4/5 pred, 6 gold)  area 0.25  stage 0.50  faithful 1.00 (raw 1.00)  6s/item  errors 0
+                    reviews/US [n=8]                     relF1 0.86 (P 1.00 R 0.75)  ppF1 0.86 (P 1.00 R 0.75; 3/3 pred, 4 gold)  area 0.33  stage 0.33  faithful 1.00 (raw 1.00)  4s/item  errors 0
+2026-12-18 18:42  FINAL v5.2 +snap +stage rule +compensation filter (D-114) [n=70] relF1 0.93 (P 0.92 R 0.94)  ppF1 0.49 (P 0.47 R 0.51; 47/100 pred, 92 gold)  area 0.62  stage 0.64  faithful 0.99 (raw 0.69)  19s/item  errors 0
+                    app_review [n=15]                    relF1 0.89 (P 1.00 R 0.80)  ppF1 0.89 (P 1.00 R 0.80; 4/4 pred, 5 gold)  area 0.25  stage 0.50  faithful 1.00 (raw 1.00)  4s/item  errors 0
+                    ombudsman_decision [n=40]            relF1 0.95 (P 0.90 R 1.00)  ppF1 0.45 (P 0.42 R 0.47; 38/90 pred, 80 gold)  area 0.63  stage 0.63  faithful 0.99 (raw 0.68)  30s/item  errors 0
+                    play_review [n=15]                   relF1 0.83 (P 1.00 R 0.71)  ppF1 0.77 (P 0.83 R 0.71; 5/6 pred, 7 gold)  area 0.80  stage 0.80  faithful 1.00 (raw 0.67)  5s/item  errors 0
+                    reviews/IN [n=13]                    relF1 1.00 (P 1.00 R 1.00)  ppF1 0.80 (P 0.67 R 1.00; 2/3 pred, 2 gold)  area 1.00  stage 1.00  faithful 1.00 (raw 0.33)  4s/item  errors 0
+                    reviews/UK [n=9]                     relF1 0.80 (P 1.00 R 0.67)  ppF1 0.80 (P 1.00 R 0.67; 4/4 pred, 6 gold)  area 0.25  stage 0.50  faithful 1.00 (raw 1.00)  5s/item  errors 0
+                    reviews/US [n=8]                     relF1 0.86 (P 1.00 R 0.75)  ppF1 0.86 (P 1.00 R 0.75; 3/3 pred, 4 gold)  area 0.67  stage 0.67  faithful 1.00 (raw 1.00)  5s/item  errors 0

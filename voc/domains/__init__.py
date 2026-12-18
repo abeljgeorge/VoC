@@ -8,6 +8,7 @@ A pack is a module in this package exposing:
     JOURNEY_STAGES: dict[str, str]     # key -> description; {} = not tagged
     SOURCE_WEIGHTS: dict[str, float]   # source -> evidence confidence (0..1)
     CHURN_FLAGS: list[str]             # attrition signals (stage 5)
+    SIGNAL_KEYWORDS / SIGNAL_DEFINITIONS / SIGNAL_SKIP   # optional, stage 5 (D-111)
     DATE_FROM / DATE_TO: str           # optional ISO window applied in stage 0
     def text_sources() -> list         # loaders yielding `items` rows
     def structured_sources() -> list   # loaders yielding `public_complaints` rows
@@ -118,3 +119,10 @@ def stage_for(pack: ModuleType, feature_area: str, stage: str | None) -> str | N
     """The journey stage to store: the pack's fixed stage for this failure mode
     (STAGE_FOR_AREA, D-108) if it has one, else the model's answer."""
     return getattr(pack, "STAGE_FOR_AREA", {}).get(feature_area, stage)
+
+
+def excluded(pack: ModuleType, issue: str) -> bool:
+    """True if the pack says this pain point is not one (EXCLUDE_ISSUE, D-114)."""
+    import re
+    pat = getattr(pack, "EXCLUDE_ISSUE", None)
+    return bool(pat and re.search(pat, issue or "", re.I))

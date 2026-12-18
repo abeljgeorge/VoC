@@ -41,6 +41,7 @@ N_KEYWORDS = 6
 # stays one theme (UMAP/HDBSCAN are unreliable on tiny groups).
 BY_AREA = os.environ.get("VOC_S3_BY_AREA", "1") == "1"
 MIN_GROUP_TO_SPLIT = int(os.environ.get("VOC_S3_MIN_SPLIT", "15"))
+SELECTION = os.environ.get("VOC_S3_SELECTION", "leaf")  # HDBSCAN selection; leaf: no giant blob (D-115)
 # Merge same-problem themes (D-109): HDBSCAN can split one problem into several
 # clusters that get near-identical names ("Section 75 claim declined" /
 # "Section 75 claim rejections"). After naming, the local LLM groups theme
@@ -51,7 +52,7 @@ MERGE = os.environ.get("VOC_S3_MERGE", "1") == "1"
 MERGE_METHOD = "pairwise-complete+same-name-v1"   # bump when the merge logic changes (I5)
 
 _PARAMS = (MIN_CLUSTER_SIZE, UMAP_NEIGHBORS, UMAP_COMPONENTS, SEED, N_REPRESENTATIVES,
-           BY_AREA, MIN_GROUP_TO_SPLIT, MERGE, MERGE_METHOD)
+           BY_AREA, MIN_GROUP_TO_SPLIT, MERGE, MERGE_METHOD, SELECTION)
 
 
 def _prompt() -> tuple[str, str]:
@@ -247,7 +248,7 @@ def _cluster(docs: list[str], emb):
     umap_model = UMAP(n_neighbors=UMAP_NEIGHBORS, n_components=UMAP_COMPONENTS,
                       min_dist=0.0, metric="cosine", random_state=SEED)
     hdbscan_model = HDBSCAN(min_cluster_size=MIN_CLUSTER_SIZE, metric="euclidean",
-                            cluster_selection_method="eom", prediction_data=True)
+                            cluster_selection_method=SELECTION, prediction_data=True)
     topic_model = BERTopic(umap_model=umap_model, hdbscan_model=hdbscan_model,
                            calculate_probabilities=False, verbose=False)
     topics, _ = topic_model.fit_transform(docs, embeddings=emb)

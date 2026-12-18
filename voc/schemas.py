@@ -47,6 +47,14 @@ class RoadmapResult(BaseModel):
 
 
 # --- Stage 7: critic / verifier (cloud LLM, Gemini) -------------------------
+class CriticChecks(BaseModel):
+    """Stage 7 asks one yes/no per criterion; code derives the Verdict (D-116).
+    Vagueness is checked by code, not asked (D-119).
+    Field order = answer order: the model reasons through each check in turn."""
+    themes_match: bool = Field(description="the cited themes are about the problem the recommendation fixes")
+    supported: bool = Field(description="every claim in the rationale is shown by the cited theme data")
+
+
 class Verdict(BaseModel):
     verdict: Literal["approve", "reject"]
     reason: Optional[Literal["vague", "uncited", "unsupported"]] = None

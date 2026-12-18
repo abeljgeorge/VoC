@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoC Copilot</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f5f5f3; --surface: #ffffff; --line: #e6e6e3; --hover: #f0f5fc;
+  --text: #191919; --muted: #6b6b6b; --faint: #9a9a9a;
+  --accent: #257de0;
+  --m1: #257de0; --m2: #f47230; --m3: #00b894;
+  --s1: #cce3fd; --s2: #9dc8f7; --s3: #6aabf1; --s4: #338ced; --s5: #2370cd; --s6: #1757ac; --s7: #0e3d7e;
+  --sev-low: #84b9f3; --sev-med: #2370cd; --sev-high: #0e3d7e;
+  --good: #0aac23; --serious: #f18a59;
+  --shadow: 0 8px 28px rgba(0,0,0,.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --line: #2c2c2c; --hover: #1d2733;
+    --text: #efefef; --muted: #a3a3a3; --faint: #777;
+    --accent: #338ced;
+    --m1: #338ced; --m2: #e76624; --m3: #00a888;
+    --s1: #0e3d7e; --s2: #0f4a96; --s3: #1757ac; --s4: #1b64be; --s5: #2370cd; --s6: #338ced; --s7: #84b9f3;
+    --sev-low: #1b64be; --sev-med: #519ced; --sev-high: #b6d5f8;
+    --shadow: 0 8px 28px rgba(0,0,0,.5);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.viz-root { background: var(--bg); color: var(--text); min-height: 100vh; }
+button { font: inherit; color: inherit; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+.meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; margin-bottom: 4px;
+  display: flex; gap: 18px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); }
+.group { display: flex; gap: 4px; align-items: center; }
+.group > span { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 11px;
+  cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.chip:hover { border-color: var(--faint); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+.crumb { display: none; align-items: center; gap: 6px; background: var(--hover); border-radius: 999px;
+  padding: 4px 6px 4px 12px; font-size: 12.5px; }
+.crumb.on { display: inline-flex; }
+.crumb button { border: 0; background: transparent; cursor: pointer; color: var(--muted); padding: 0 6px; font-size: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.kpi .v { font-size: 28px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.kpi .l { color: var(--muted); font-size: 12.5px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.card h2 { font-size: 15px; margin: 0; }
+.card .hint { color: var(--muted); font-size: 12px; margin: 2px 0 12px; }
+.grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
+.hm { display: grid; gap: 3px; align-items: stretch; font-size: 12px; }
+.hm .col, .hm .row { color: var(--muted); cursor: pointer; border-radius: 6px; padding: 4px 6px; }
+.hm .col { text-align: center; display: flex; align-items: flex-end; justify-content: center; line-height: 1.15; }
+.hm .row { display: flex; align-items: center; }
+.hm .col:hover, .hm .row:hover { color: var(--text); background: var(--hover); }
+.hm .col.sel, .hm .row.sel { color: var(--text); font-weight: 600; }
+.hm .c { border-radius: 6px; min-height: 30px; display: flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: transform .08s; }
+.hm .c.z { cursor: default; background: transparent; outline: 1px dashed var(--line); outline-offset: -3px; }
+.hm .c:not(.z):hover { transform: scale(1.06); }
+.hm .c.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.hm .c.dim { opacity: .25; }
+.hm .tot { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hm .tot i { display: block; height: 6px; background: var(--accent); border-radius: 0 3px 3px 0; }
+.plist { display: flex; flex-direction: column; }
+.prob { display: grid; grid-template-columns: 22px 1fr 130px 44px; gap: 10px; align-items: center;
+  padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+.prob:hover, .prob.open { background: var(--hover); }
+.prob .rk { color: var(--faint); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.prob .nm { font-size: 13.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prob .sub { color: var(--muted); font-size: 11.5px; display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.sev { display: flex; height: 6px; width: 64px; gap: 2px; }
+.sev i { display: block; height: 100%; border-radius: 2px; }
+.score { position: relative; height: 10px; }
+.score i { position: absolute; left: 0; top: 0; height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.prob .n { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.more { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 8px 6px; font-size: 12.5px; text-align: left; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 11.5px; align-items: center; flex-wrap: wrap; }
+.legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 4px; }
+.rec { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.rec:hover { border-color: var(--faint); box-shadow: var(--shadow); }
+.rec .t { font-weight: 600; font-size: 13.5px; line-height: 1.3; }
+.pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; align-self: flex-start; }
+.pill.ok { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.pill.rev { color: var(--serious); background: color-mix(in srgb, var(--serious) 14%, transparent); }
+.tag { font-size: 11.5px; color: var(--muted); }
+details { margin-top: 16px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
+details .card { margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 5px 8px; }
+td { border-bottom: 1px solid var(--line); padding: 6px 8px; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+ul.method { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 20; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+aside { position: fixed; top: 0; right: 0; height: 100vh; width: min(460px, 100vw); background: var(--surface);
+  box-shadow: var(--shadow); transform: translateX(105%); transition: transform .18s ease; z-index: 21;
+  overflow-y: auto; padding: 20px 22px 32px; }
+aside.on { transform: none; }
+aside .x { position: absolute; right: 14px; top: 12px; border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+aside h3 { font-size: 18px; margin: 6px 28px 6px 0; line-height: 1.25; }
+aside .area { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+aside .summary { color: var(--muted); font-size: 13px; }
+aside .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+aside .stats div { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+aside .stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+aside .stats span { font-size: 11.5px; color: var(--muted); }
+aside h4 { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 18px 0 8px; }
+.stack { display: flex; height: 12px; gap: 2px; border-radius: 4px; overflow: hidden; }
+.stack i { display: block; height: 100%; }
+.mini { display: grid; grid-template-columns: 96px 1fr 28px; gap: 8px; align-items: center; font-size: 12px; margin: 3px 0; }
+.mini .tr { height: 8px; }
+.mini .tr i { display: block; height: 8px; background: var(--accent); border-radius: 0 3px 3px 0; }
+.mini .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mini.click { cursor: pointer; padding: 5px 6px; margin: 1px -6px; border-radius: 6px; font-size: 13px; }
+.mini.click:hover { background: var(--hover, rgba(0,0,0,.04)); }
+.mini.click.sel { background: var(--hover, rgba(0,0,0,.06)); outline: 1.5px solid var(--accent); }
+.mini.click .tr { height: 10px; } .mini.click .tr i { height: 10px; }
+blockquote { margin: 0 0 10px; padding: 8px 12px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+blockquote a { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; text-decoration: none; }
+blockquote a:hover { text-decoration: underline; }
+.recbox { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.recbox .t { font-weight: 600; margin: 6px 0 4px; }
+.sig { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; margin: 0 4px 4px 0; font-size: 12px; }
+#tip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); padding: 6px 9px;
+  border-radius: 6px; font-size: 12px; max-width: 300px; display: none; z-index: 30; line-height: 1.35; }
+.empty { color: var(--muted); font-size: 13px; padding: 12px 6px; }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <header><div><h1 id="title"></h1><div class="meta" id="meta"></div></div></header>
+  <div class="bar">
+    <div class="group" id="fMarket"><span>Market</span></div>
+    <div class="group" id="fSource"><span>Source</span></div>
+    <div class="group"><button class="chip" id="fHigh" aria-pressed="false">High severity only</button></div>
+    <div class="crumb" id="crumb"><span id="crumbText"></span><button id="crumbX" title="Clear">×</button></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <section class="card">
+      <h2>Where disputes break</h2>
+      <div class="hint">Customer texts per failure mode and journey stage. Click a cell, row or column to focus.</div>
+      <div id="heat"></div>
+      <h2 style="margin-top:22px">How customers react</h2>
+      <div class="hint">Texts where the customer says they will cancel, close, switch, escalate or wants compensation. Click one to see only those texts.</div>
+      <div id="react"></div>
+    </section>
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+        <h2>Top problems</h2>
+        <div class="legend"><span><b style="background:var(--accent)"></b>weighted score</span>
+          <span><b style="background:var(--sev-high)"></b>high</span><span><b style="background:var(--sev-med)"></b>medium</span><span><b style="background:var(--sev-low)"></b>low severity</span></div>
+      </div>
+      <div class="hint" id="probHint"></div>
+      <div class="plist" id="plist"></div>
+    </section>
+  </div>
+  <section class="card" style="margin-top:16px">
+    <h2>Recommendations</h2>
+    <div class="hint">One per failure mode, for its biggest problem. Checked by code and by a critic model. Hover for the reasoning, click for the problem.</div>
+    <div class="recs" id="recs"></div>
+  </section>
+  <details><summary>India: complaints Amex reported to the RBI</summary><div class="card" id="india"></div></details>
+  <details><summary>Sources and method</summary><div class="card" id="method"></div></details>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside id="drawer" aria-hidden="true"><button class="x" id="dx" title="Close (Esc)">×</button><div id="dbody"></div></aside>
+<div id="tip" role="tooltip"></div>
+</div>
+<script>
+const D = /*__BUNDLE__*/null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("en-GB");
+const nice = k => String(k ?? "").replace(/_/g, " ");
+const cap = s => { s = nice(s); return s.charAt(0).toUpperCase() + s.slice(1); };
+const SRC = { ombudsman_decision: "Ombudsman", app_review: "App Store", play_review: "Google Play" };
+const MKT_COLOR = ["var(--m1)", "var(--m2)", "var(--m3)"];
+const SEV = ["high", "medium", "low"], SEV_COLOR = { high: "var(--sev-high)", medium: "var(--sev-med)", low: "var(--sev-low)" };
+const W = D.meta.source_weights || {};
+const STAGES = D.meta.stages;
+const ORDER = { US: 0, UK: 1, IN: 2 };
+const MARKETS = [...new Set(D.items.map(i => i[1]))].sort((a, b) => (ORDER[a] ?? 9) - (ORDER[b] ?? 9));
+const SOURCES = [...new Set(D.items.map(i => i[0]))];
+const recByTheme = {}; D.recommendations.forEach(r => r.theme_ids.forEach(id => recByTheme[id] = r));
+const st = { market: null, source: null, high: false, flag: null, area: null, stage: null, open: null, showAll: false };
+// theme names arrive in mixed Title Case; show them in sentence case, keeping proper nouns
+const KEEP = new Set(["Amex", "American", "Express", "Section", "Ombudsman", "RBI", "UK", "US", "India", "Visa", "Mastercard", "Google", "Apple", "FOS", "OTP"]);
+const label = s => String(s ?? "").split(" ").map((w, k) => k && /^[A-Z][a-z]+$/.test(w) && !KEEP.has(w) ? w.toLowerCase() : w).join(" ");
+
+// counting: distinct customer texts, as in stage 4
+function pts({ ignoreFocus = false } = {}) {
+  return D.points.filter(([t, a, s, sev, i]) => {
+    const it = D.items[i];
+    if (st.market && it[1] !== st.market) return false;
+    if (st.source && it[0] !== st.source) return false;
+    if (st.high && sev !== "high") return false;
+    if (st.flag && !(D.item_flags[i] || []).includes(st.flag)) return false;
+    if (!ignoreFocus && st.area && a !== st.area) return false;
+    if (!ignoreFocus && st.stage && s !== st.stage) return false;
+    return true;
+  });
+}
+const items = P => new Set(P.map(p => p[4]));
+const wscore = P => [...items(P)].reduce((a, i) => a + (W[D.items[i][0]] ?? .5), 0);
+
+const tip = $("#tip");
+function hover(el, html) {
+  el.addEventListener("mousemove", e => { tip.innerHTML = typeof html === "function" ? html() : html; tip.style.display = "block";
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 320) + "px"; tip.style.top = (e.clientY + 16) + "px"; });
+  el.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+
+function header() {
+  $("#title").textContent = `${D.meta.company || ""} card disputes · voice of the customer`;
+  const n = D.sources.reduce((a, s) => a + s.items, 0);
+  $("#meta").textContent = `${fmt(n)} public customer texts · ${(D.meta.window[0] || "").slice(0, 4)}–${(D.meta.window[1] || "").slice(0, 4)} · ${MARKETS.join(" · ")} · updated ${D.meta.generated_at}`;
+  const chips = (el, vals, key, label) => {
+    el.innerHTML = el.firstElementChild.outerHTML;
+    [null, ...vals].forEach(v => { const b = document.createElement("button"); b.className = "chip";
+      b.textContent = v ? label(v) : "All"; b.setAttribute("aria-pressed", st[key] === v);
+      b.onclick = () => { st[key] = v; render(); }; el.appendChild(b); });
+  };
+  chips($("#fMarket"), MARKETS, "market", v => v);
+  chips($("#fSource"), SOURCES, "source", v => SRC[v] || v);
+  $("#fHigh").setAttribute("aria-pressed", st.high);
+  const where = [st.area && cap(st.area), st.stage && "at " + nice(st.stage)].filter(Boolean).join(" ");
+  const focus = [where, st.flag && "customers who " + (FLAG_VERB[st.flag] || nice(st.flag))].filter(Boolean).join(" · ");
+  $("#crumb").classList.toggle("on", !!focus);
+  $("#crumbText").textContent = focus ? "Focus: " + focus : "";
+}
+$("#fHigh").onclick = () => { st.high = !st.high; render(); };
+$("#crumbX").onclick = () => { st.area = st.stage = st.flag = null; render(); };
+
+function kpis() {
+  const P = pts(), I = items(P);
+  const allTexts = D.sources.filter(s => (!st.market || s.market === st.market) && (!st.source || s.source === st.source))
+    .reduce((a, s) => a + s.items, 0);
+  const high = items(P.filter(p => p[3] === "high")).size;
+  const themes = new Set(P.map(p => p[0])).size;
+  const react = [...I].filter(i => D.item_flags[i]).length;
+  const tile = (v, sub, l) => `<div class="kpi"><div class="v">${v}${sub ? ` <small>${sub}</small>` : ""}</div><div class="l">${l}</div></div>`;
+  $("#kpis").innerHTML =
+    tile(fmt(I.size), `of ${fmt(allTexts)}`, "texts with a dispute or fraud problem") +
+    tile(themes, "", "distinct problems") +
+    tile(I.size ? Math.round(100 * high / I.size) + "%" : "–", "", "of those texts are high severity") +
+    tile(fmt(react), "", "customers reacting: cancel, close, switch, escalate, ask for compensation");
+}
+
+function heat() {
+  const P = pts({ ignoreFocus: true });
+  const cell = {}, row = {};
+  P.forEach(p => { (cell[p[1] + "|" + p[2]] ??= new Set()).add(p[4]); (row[p[1]] ??= new Set()).add(p[4]); });
+  const areas = Object.keys(row).sort((a, b) => row[b].size - row[a].size);
+  if (!areas.length) { $("#heat").innerHTML = `<div class="empty">Nothing for this filter.</div>`; return; }
+  let max = 1; Object.values(cell).forEach(s => max = Math.max(max, s.size));
+  const rmax = Math.max(1, ...areas.map(a => row[a].size));
+  const lvl = n => Math.min(7, 1 + Math.floor(6 * Math.sqrt(n / max)));   // square-root scale
+  const el = document.createElement("div"); el.className = "hm";
+  el.style.gridTemplateColumns = `132px repeat(${STAGES.length}, minmax(44px, 1fr)) 70px`;
+  el.insertAdjacentHTML("beforeend", `<div></div>`);
+  STAGES.forEach(s => { const c = document.createElement("div"); c.className = "col" + (st.stage === s && !st.area ? " sel" : "");
+    c.textContent = nice(s); c.onclick = () => { const same = st.stage === s && !st.area; st.stage = same ? null : s; st.area = null; render(); };
+    hover(c, `Focus on the <b>${esc(nice(s))}</b> stage`); el.appendChild(c); });
+  el.insertAdjacentHTML("beforeend", `<div class="col" style="cursor:default">texts</div>`);
+  areas.forEach(a => {
+    const r = document.createElement("div"); r.className = "row" + (st.area === a && !st.stage ? " sel" : "");
+    r.textContent = nice(a); r.onclick = () => { const same = st.area === a && !st.stage; st.area = same ? null : a; st.stage = null; render(); };
+    hover(r, `<b>${esc(cap(a))}</b><br>${esc(D.area_descriptions[a] || "")}`); el.appendChild(r);
+    STAGES.forEach(s => {
+      const n = cell[a + "|" + s]?.size || 0, c = document.createElement("div");
+      const out = (st.area || st.stage) && !((!st.area || st.area === a) && (!st.stage || st.stage === s));
+      c.className = "c" + (n ? "" : " z") + (st.area === a && st.stage === s ? " sel" : "") + (out && n ? " dim" : "");
+      if (n) { const L = lvl(n); c.style.background = `var(--s${L})`; c.style.color = L >= 5 ? "#fff" : "var(--text)"; c.textContent = n;
+        c.onclick = () => { const same = st.area === a && st.stage === s; st.area = same ? null : a; st.stage = same ? null : s; render(); };
+        hover(c, `<b>${esc(cap(a))}</b> at <b>${esc(nice(s))}</b><br>${fmt(n)} customer texts`); }
+      el.appendChild(c);
+    });
+    el.insertAdjacentHTML("beforeend", `<div class="tot"><i style="width:${40 * row[a].size / rmax}px"></i>${fmt(row[a].size)}</div>`);
+  });
+  $("#heat").innerHTML = ""; $("#heat").appendChild(el);
+}
+
+const FLAG_VERB = { close_account: "close the account", cancel_card: "cancel the card", switch_issuer: "switch issuer",
+  regulator_escalation: "escalate to a regulator", compensation_sought: "ask for compensation" };
+function react() {
+  const keep = st.flag; st.flag = null; const I = items(pts()); st.flag = keep;
+  const fl = {}; I.forEach(i => (D.item_flags[i] || []).forEach(f => fl[f] = (fl[f] || 0) + 1));
+  const rows = Object.entries(fl).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...rows.map(r => r[1]));
+  const el = $("#react"); el.innerHTML = "";
+  if (!rows.length) { el.innerHTML = `<div class="empty">No reactions in these texts.</div>`; return; }
+  rows.forEach(([f, n]) => {
+    const d = document.createElement("div"); d.className = "mini click" + (st.flag === f ? " sel" : "");
+    d.style.gridTemplateColumns = "150px 1fr 40px";
+    d.innerHTML = `<span>${esc(FLAG_VERB[f] || nice(f))}</span><div class="tr"><i style="width:${100 * n / max}%"></i></div><span class="v">${fmt(n)}</span>`;
+    hover(d, `<b>${fmt(n)}</b> texts where the customer says they ${esc(FLAG_VERB[f] || nice(f))}<br>${esc((D.meta.signal_definitions || {})[f] || "")}<br><i>Click to ${st.flag === f ? "clear" : "filter the page"}</i>`);
+    d.onclick = () => { tip.style.display = "none"; st.flag = st.flag === f ? null : f; render(); };
+    el.appendChild(d);
+  });
+}
+
+function themeStats(ti, P) {
+  const Q = P.filter(p => p[0] === ti), sev = { high: new Set(), medium: new Set(), low: new Set() };
+  Q.forEach(p => sev[p[3]]?.add(p[4]));
+  return { Q, n: items(Q).size, score: wscore(Q), sev: { high: sev.high.size, medium: sev.medium.size, low: sev.low.size } };
+}
+function plist() {
+  const P = pts();
+  const rows = D.themes.map((t, ti) => ({ t, ti, ...themeStats(ti, P) })).filter(r => r.n)
+    .sort((a, b) => b.score - a.score || b.n - a.n);
+  const max = Math.max(1, ...rows.map(r => r.score));
+  const el = $("#plist"); el.innerHTML = "";
+  (st.showAll ? rows : rows.slice(0, 10)).forEach((r, k) => {
+    const d = document.createElement("div"); d.className = "prob" + (st.open === r.ti ? " open" : "");
+    d.innerHTML = `<div class="rk">${k + 1}</div>
+      <div style="min-width:0"><div class="nm">${esc(label(r.t.label))}</div>
+        <div class="sub"><span>${esc(nice(r.t.failure_mode))}</span>
+        <span class="sev">${SEV.map(s => r.sev[s] ? `<i style="flex:${r.sev[s]};background:${SEV_COLOR[s]}"></i>` : "").join("")}</span>
+        ${recByTheme[r.t.theme_id] ? `<span>◆ recommendation</span>` : ""}</div></div>
+      <div class="score"><i style="width:${100 * r.score / max}%"></i></div>
+      <div class="n">${fmt(r.n)}</div>`;
+    hover(d, () => `<b>${esc(label(r.t.label))}</b><br>${fmt(r.n)} texts · weighted score ${r.score.toFixed(1)}<br>severity: ${SEV.map(s => `${s} ${r.sev[s]}`).join(", ")}`);
+    d.onclick = () => openTheme(r.ti);
+    el.appendChild(d);
+  });
+  if (!rows.length) el.innerHTML = `<div class="empty">No problems for this filter.</div>`;
+  if (rows.length > 10) { const b = document.createElement("button"); b.className = "more";
+    b.textContent = st.showAll ? "Show top 10" : `Show all ${rows.length}`; b.onclick = () => { st.showAll = !st.showAll; plist(); }; el.appendChild(b); }
+  $("#probHint").textContent = `${rows.length} problems, ranked by evidence-weighted score (Ombudsman decision ${W.ombudsman_decision ?? 1}, review ${W.app_review ?? .3}). Right: texts.`;
+}
+
+function recs() {
+  $("#recs").innerHTML = "";
+  D.recommendations.forEach(r => {
+    const ok = r.status === "approved", ti = D.themes.findIndex(t => t.theme_id === r.theme_ids[0]);
+    const c = document.createElement("div"); c.className = "rec";
+    c.innerHTML = `<span class="pill ${ok ? "ok" : "rev"}">${ok ? "✓ Approved" : "! Needs review"}</span>
+      <div class="t">${esc(r.title)}</div><div class="tag">for: ${esc(label(D.themes[ti]?.label))}</div>`;
+    hover(c, () => esc(r.rationale));
+    c.onclick = () => { tip.style.display = "none"; if (ti >= 0) openTheme(ti); };
+    $("#recs").appendChild(c);
+  });
+  if (!D.recommendations.length) $("#recs").innerHTML = `<div class="empty">No recommendations yet.</div>`;
+}
+
+function openTheme(ti) { st.open = ti; drawer(); plist(); }
+function closeDrawer() { st.open = null; $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); $("#drawer").setAttribute("aria-hidden", "true"); plist(); }
+$("#dx").onclick = closeDrawer; $("#scrim").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+function drawer() {
+  if (st.open == null) return;
+  const t = D.themes[st.open], s = themeStats(st.open, pts({ ignoreFocus: true })), I = items(s.Q);
+  const mk = {}; I.forEach(i => mk[D.items[i][1]] = (mk[D.items[i][1]] || 0) + 1);
+  const sg = {}; s.Q.forEach(p => (sg[p[2]] ??= new Set()).add(p[4]));
+  const smax = Math.max(1, ...STAGES.map(x => sg[x]?.size || 0));
+  const fl = {}; I.forEach(i => (D.item_flags[i] || []).forEach(f => fl[f] = (fl[f] || 0) + 1));
+  const rec = recByTheme[t.theme_id];
+  const filt = [st.market, st.source && SRC[st.source], st.high && "high severity"].filter(Boolean).join(", ");
+  $("#dbody").innerHTML = `
+    <div class="area">${esc(nice(t.failure_mode))}</div>
+    <h3>${esc(label(t.label))}</h3>
+    <div class="summary">${esc(t.summary || "")}</div>
+    ${filt ? `<div class="tag" style="margin-top:6px">Filtered: ${esc(filt)}</div>` : ""}
+    <div class="stats">
+      <div><b>${fmt(s.n)}</b><span>customer texts</span></div>
+      <div><b>${s.score.toFixed(1)}</b><span>weighted score</span></div>
+      <div><b>${s.n ? Math.round(100 * s.sev.high / s.n) : 0}%</b><span>high severity</span></div>
+    </div>
+    <h4>Markets</h4>
+    <div class="stack">${MARKETS.map((m, k) => mk[m] ? `<i style="flex:${mk[m]};background:${MKT_COLOR[k]}"></i>` : "").join("")}</div>
+    <div class="legend" style="margin-top:6px">${MARKETS.map((m, k) => `<span><b style="background:${MKT_COLOR[k]}"></b>${m} ${mk[m] || 0}</span>`).join("")}</div>
+    <h4>Where in the journey</h4>
+    ${STAGES.map(x => `<div class="mini"><span>${esc(nice(x))}</span><div class="tr"><i style="width:${100 * (sg[x]?.size || 0) / smax}%"></i></div><span class="v">${sg[x]?.size || 0}</span></div>`).join("")}
+    <h4>Customer reactions</h4>
+    ${Object.keys(fl).length ? Object.entries(fl).sort((a, b) => b[1] - a[1]).map(([f, n]) => `<span class="sig">${esc(nice(f))} · ${n}</span>`).join("") : `<div class="tag">None found in these texts.</div>`}
+    ${rec ? `<h4>Recommendation</h4><div class="recbox"><span class="pill ${rec.status === "approved" ? "ok" : "rev"}">${rec.status === "approved" ? "✓ Approved by critic" : "! Needs human review"}</span>
+      <div class="t">${esc(rec.title)}</div><div>${esc(rec.rationale)}</div>
+      ${rec.verdicts.length ? `<div class="tag" style="margin-top:6px">Critic: ${rec.verdicts.map(v => v.verdict === "approve" ? "approved" : "rejected (" + v.reason + ")").join(" → ")}</div>` : ""}</div>` : ""}
+    <h4>What customers say</h4>
+    ${t.quotes.length ? t.quotes.map(q => `<blockquote>“${esc(q.quote)}”<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(SRC[q.source] || q.source)} · ${esc(q.market)} ↗</a></blockquote>`).join("") : `<div class="tag">No verified quote.</div>`}`;
+  $("#drawer").classList.add("on"); $("#scrim").classList.add("on"); $("#drawer").setAttribute("aria-hidden", "false");
+}
+
+function india() {
+  const S = D.public_stats; if (!S.length) { $("#india").innerHTML = `<div class="empty">No disclosure data.</div>`; return; }
+  const periods = [...new Set(S.map(r => r.period))];
+  const get = (p, d, c) => (S.find(r => r.period === p && r.dimension === d && r.category === c) || {}).value;
+  const cats = [...new Set(S.filter(r => r.dimension === "top_category").map(r => r.category))];
+  const disp = periods.map(p => get(p, "top_category", "Card Member Disputes") || 0), dm = Math.max(1, ...disp);
+  $("#india").innerHTML = `<div class="hint">"Card Member Disputes" is Amex India's largest complaint category every year.</div>
+    ${periods.map((p, k) => `<div class="mini" style="grid-template-columns:90px 1fr 130px"><span>${esc(p)}</span><div class="tr"><i style="width:${100 * disp[k] / dm}%"></i></div>
+      <span class="v">${fmt(disp[k])} (${Math.round(100 * disp[k] / (get(p, "summary", "received") || 1))}% of all)</span></div>`).join("")}
+    <details style="margin-top:8px"><summary>All top categories</summary>
+    <table><thead><tr><th>Category</th>${periods.map(p => `<th class="n">${esc(p)}</th>`).join("")}</tr></thead><tbody>
+    <tr><td><b>All complaints received</b></td>${periods.map(p => `<td class="n"><b>${fmt(get(p, "summary", "received") || 0)}</b></td>`).join("")}</tr>
+    ${cats.map(c => `<tr><td>${esc(c)}</td>${periods.map(p => { const v = get(p, "top_category", c); return `<td class="n">${v == null ? "–" : fmt(v)}</td>`; }).join("")}</tr>`).join("")}
+    <tr><td>Escalated to the RBI Ombudsman</td>${periods.map(p => `<td class="n">${fmt(get(p, "summary", "ombudsman_maintainable") ?? 0)}</td>`).join("")}</tr>
+    </tbody></table><div class="tag" style="margin-top:6px">– = not in that year's top 5 · ${[...new Set(S.map(r => r.url))].map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">report ${i + 1}</a>`).join(" · ")}</div></details>`;
+}
+function method() {
+  const m = D.meta, pct = m.quotes_checked ? Math.round(100 * m.quotes_verified / m.quotes_checked) : 0;
+  $("#method").innerHTML = `<table style="margin-bottom:10px"><thead><tr><th>Source</th><th>Market</th><th class="n">Texts</th><th class="n">With a problem</th></tr></thead><tbody>
+    ${D.sources.map(s => `<tr><td>${esc(SRC[s.source] || s.source)}</td><td>${esc(s.market)}</td><td class="n">${fmt(s.items)}</td><td class="n">${fmt(s.with_pain)}</td></tr>`).join("")}</tbody></table>
+    <ul class="method"><li>Every number is counted by code from stored rows; models never produce counts.</li>
+    <li>Quotes are shown only if found word for word in the source (${pct}% of ${fmt(m.quotes_checked)}).</li>
+    <li>Public complaints are self-selected: read shares as "share of analysed texts", not prevalence across customers.</li>
+    <li>Ombudsman decisions are escalations by definition, so they are not counted as a "regulator" reaction.</li></ul>`;
+}
+
+function render() { header(); kpis(); heat(); react(); plist(); if (st.open != null) drawer(); }
+recs(); india(); method(); render();
+</script>
+</body>
+</html>

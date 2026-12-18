@@ -1,0 +1,14 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+=== run 7fc49550e624 ===
+[s0_ingest] cache hit (64b647295c) - skipped
+[s1_clean] cache hit (ee717560d0) - skipped
+[s2_extract] cache hit (568157eb38) - skipped
+[s3_themes] cache hit (4c4c976a50) - skipped
+[s4_evidence] cache hit (8ff7d8cfce) - skipped
+    [models] load phi4-mini
+[s5_signals] ok in 48643 ms - items=211, attempted=24, failed=0, flags=19
+[s6_recommend] ok in 31110 ms - themes_in=22, attempted=5, failed=0, recommendations=5, with_unsupported_numbers=0
+    [models] unload phi4-mini
+    [models] load qwen3:4b
+[s7_critic] ok in 250744 ms - recommendations=5, approved=1, needs_review=4, revisions=8, attempted=13, failed=0
+    [models] unload qwen3:4b

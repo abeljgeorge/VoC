@@ -1,0 +1,23 @@
+domain: card_disputes  db: C:\Users\abelj\VoC\voc_card_disputes.db
+=== run fc9256f6b933 ===
+[s0_ingest] cache hit (64b647295c) - skipped
+[s1_clean] cache hit (ee717560d0) - skipped
+[s2_extract] cache hit (568157eb38) - skipped
+    [models] load embedder
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 2386.79it/s]
+2026-12-18 18:53:32,912 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:53:33,345 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+2026-12-18 18:53:33,525 - BERTopic - WARNING: Using a custom list of topic assignments may lead to errors if topic reduction techniques are used afterwards. Make sure that manually assigning topics is the last step in the pipeline.Note that topic embeddings will also be created through weightedc-TF-IDF embeddings instead of centroid embeddings.
+    [models] unload embedder
+    [models] load phi4-mini
+[s3_themes] ok in 317636 ms - attempted=30, failed=0, pain_points=404, clusters=26, themes=22, merged_away=4, merge_failed=0, outliers_reassigned=101
+    [models] unload phi4-mini
+[s4_evidence] ok in 37 ms - themes=22, quotes_verified=397, quotes_dropped=7, low_evidence_themes=0
+[s5_signals] cache hit (4364082a3b) - skipped
+    [models] load phi4-mini
+[s6_recommend] ok in 91072 ms - themes_in=22, returned=5, recommendations=5, with_unsupported_numbers=0
+    [models] unload phi4-mini
+    [models] load qwen3:4b
+[s7_critic] ok in 542910 ms - recommendations=5, approved=0, needs_review=5, revisions=8, attempted=13, failed=0
+    [models] unload qwen3:4b

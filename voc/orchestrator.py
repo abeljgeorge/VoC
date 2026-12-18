@@ -21,7 +21,8 @@ import uuid
 from typing import Protocol
 
 from . import config, db, domains, models
-from .stages import s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence
+from .stages import (s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence, s5_signals,
+                     s6_recommend, s7_critic)
 
 
 class Stage(Protocol):
@@ -35,7 +36,8 @@ class Stage(Protocol):
 
 # Register stages here. Order does not matter — DEPS define execution order.
 # Later stages (s5_churn ... s7_critic) slot in as their modules land.
-REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence]  # type: ignore[list-item]
+REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence,
+                          s5_signals, s6_recommend, s7_critic]  # type: ignore[list-item]
 
 # A stage whose per-item failure rate is above this is logged 'partial', not
 # 'ok': its output still flows downstream, but it is NOT cached, so the next

@@ -65,7 +65,8 @@ def input_hash(conn: sqlite3.Connection) -> str:
     for key, v in sorted(_variants().items()):
         parts += [str(key), v.version, json.dumps(v.schema.model_json_schema(), sort_keys=True)]
     stage_rules = sorted(getattr(domains.active(), "STAGE_FOR_AREA", {}).items())
-    return db.content_hash(body, NEEDS_MODEL, quotes.VERSION, stage_rules, *parts)
+    exclude = getattr(domains.active(), "EXCLUDE_ISSUE", None)
+    return db.content_hash(body, NEEDS_MODEL, quotes.VERSION, stage_rules, exclude, *parts)
 
 
 def run(conn: sqlite3.Connection) -> dict:
@@ -81,7 +82,7 @@ def run(conn: sqlite3.Connection) -> dict:
     conn.execute("DELETE FROM pain_points")
 
     model = NEEDS_MODEL
-    n_points = n_fail = n_reused = n_fallback = 0
+    n_points = n_fail = n_reused = n_fallback = n_excluded = 0
     for row in rows:
         item_id, text = row["id"], row["text_redacted"]
         v = variants[domains.s2_variant(pack, row["source"])]
@@ -112,6 +113,9 @@ def run(conn: sqlite3.Connection) -> dict:
             )
 
         for pp in domains.accepted_pain_points(result):
+            if domains.excluded(pack, pp.issue):      # a reaction, not a failure (D-114)
+                n_excluded += 1
+                continue
             conn.execute(
                 """INSERT OR REPLACE INTO pain_points
                    (id, item_id, issue, feature_area, severity, quote, journey_stage,
@@ -140,4 +144,5 @@ def run(conn: sqlite3.Connection) -> dict:
             f"(first error in dead_letter table)"
         )
     return {"items": len(rows), "pain_points": n_points, "failed": n_fail,
-            "answered_by_fallback": n_fallback, "reused_from_checkpoint": n_reused}
+            "answered_by_fallback": n_fallback, "reused_from_checkpoint": n_reused,
+            "excluded_as_reaction": n_excluded}

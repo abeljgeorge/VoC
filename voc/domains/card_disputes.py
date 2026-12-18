@@ -63,6 +63,11 @@ SCOPE_GATE = False
 # 34 such golden pain points are labelled `outcome`). Code overrides the
 # model's stage for these; stage accuracy on the golden set 0.58 -> 0.62.
 STAGE_FOR_AREA = {"dispute_outcome": "outcome", "fraud_marker": "outcome"}
+
+# Pain points that are customer REACTIONS, not issuer failures (D-110, D-114):
+# a compensation request is a stage-5 signal. phi4-mini ignored the prompt
+# rule (v6), so code drops a pain point whose issue matches this.
+EXCLUDE_ISSUE = r"\b(?:compensat\w*|goodwill|distress and inconvenience)\b"
 S2_VARIANTS = {
     "app_review": ("s2_extract_reviews.md", True),
     "play_review": ("s2_extract_reviews.md", True),
@@ -106,7 +111,37 @@ SOURCE_WEIGHTS = {
     "play_review": 0.3,          # same, Google Play
 }
 
-CHURN_FLAGS = ["close_account", "cancel_card", "switch_issuer", "regulator_escalation"]
+# Customer-reaction SIGNALS (stage 5), not pain points: they show how hard a
+# failure hit and how far the customer escalated. compensation_sought (D-110):
+# asking for (more) compensation is a reaction to a failure, so stage 2 extracts
+# the failure and stage 5 flags the request.
+CHURN_FLAGS = ["close_account", "cancel_card", "switch_issuer", "regulator_escalation",
+               "compensation_sought"]
+
+# Stage 5 (D-111, D-118): code finds candidate sentences where the CUSTOMER is
+# the subject of the action; the local model then confirms on those snippets.
+# A flag with no keyword hit is never set.
+# Customer as grammatical subject (D-118): "Mr/Mrs X", he/she in Ombudsman
+# decisions (third person), I/we in reviews. "AESEL cancelled Mr A's card" or
+# "Amex offered goodwill" must not match.
+_WHO = r"(?:\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.? [A-Z]\b|\b(?:he|she|I|I'm|I'll|I've|we)\b)"
+SIGNAL_KEYWORDS = {
+    "close_account": _WHO + r"[^.!?]{0,40}\b(?:clos(?:e|ed|ing)|shut)\b[^.!?]{0,25}\baccount",
+    "cancel_card": _WHO + r"[^.!?]{0,40}\bcancel\w*[^.!?]{0,25}\b(?:card|membership)",
+    "switch_issuer": _WHO + r"[^.!?]{0,40}(?:\bswitch\w*|\bmov(?:e|ed|ing) to\b|\bnever (?:use|using)\b|\bgo(?:ing)? back to\b|\bditch\w*)",
+    "regulator_escalation": _WHO + r"[^.!?]{0,60}(?:\bombudsman|\bcfpb\b|\bfca\b|\brbi\b|\bbbb\b|\blawyer|\bsolicitor|\bsmall claims|\bcourt\b|\bregulator|\bconsumer forum)",
+    "compensation_sought": _WHO + r"[^.!?]{0,80}\b(?:wants?|asked|asks|seek\w*|sought|request\w*|would like|should (?:pay|receive|be paid)|expect\w*|demand\w*|claim\w*)\b[^.!?]{0,80}\bcompensat\w*",
+}
+SIGNAL_DEFINITIONS = {
+    "close_account": "the CUSTOMER closed, or says they will close, their account (not the issuer closing it)",
+    "cancel_card": "the CUSTOMER cancelled, or says they will cancel, their card or membership",
+    "switch_issuer": "the CUSTOMER moved, or says they will move, to another card or bank, or will stop using this issuer",
+    "regulator_escalation": "the CUSTOMER complained, or says they will complain, to a regulator, ombudsman, consumer court or lawyer",
+    "compensation_sought": "the CUSTOMER asks for compensation, or for more compensation, for distress, inconvenience or losses (not an offer the issuer made)",
+}
+# Signals that are true of every item of a source carry no information there:
+# every Ombudsman decision is, by definition, a regulator escalation.
+SIGNAL_SKIP = {"ombudsman_decision": ["regulator_escalation"]}
 
 
 def text_sources() -> list:

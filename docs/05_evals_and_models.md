@@ -126,7 +126,10 @@ on the same basis (failure mode 0.61 → 0.59). "Verbatim" = after snapping
 | per-source (baseline, re-scored) | 0.90 | 0.43 / 0.50 | 0.59 | 0.54 | 0.98 (0.76) | |
 | v5: + "stage follows failure mode" rule, dispute-tool problems in scope for reviews | 0.92 | 0.44 / 0.53 | 0.53 | **0.63** | 0.99 (0.72) | reviews much better (App F1 0.75→0.89, Play 0.62→0.77, UK R 0.33→0.67); rule worked backwards on Ombudsman: "ended in refusal → dispute_outcome" |
 | v5.1: "choose failure mode first", narrower `dispute_outcome` / `fraud_marker`, quote first-word rule | 0.92 | 0.43 / 0.51 | 0.55 | 0.55 | 0.99 (0.67) | longer prompt, worse; wording changes move phi4-mini around |
-| **v5.2: reviews v5 + Ombudsman v3.1 + one line "a refusal is outcome even after a long wait"** | **0.92** | **0.45 / 0.52** | **0.60** | 0.58 | **0.99** (0.70) | **chosen (D-106)**: ahead of the baseline on every measure |
+| **v5.2: reviews v5 + Ombudsman v3.1 + one line "a refusal is outcome even after a long wait"** | **0.92** | **0.45 / 0.52** | **0.60** | 0.58 | **0.99** (0.70) | chosen (D-106): ahead of the baseline on every measure |
+| v5.2 + stage rule (D-108) | 0.92 | 0.45 / 0.52 | 0.60 | 0.62 | 0.99 (0.70) | code: decisions and fraud markers → `outcome` |
+| v6: one decision per claim, compensation not a pain point, status problems during the case | 0.92 | 0.41 / 0.49 | 0.62 | 0.64 | 0.96 (0.77) | rules ignored: compensation pain points 7 → 11; archived |
+| **final: v5.2 + stage rule + compensation filter in code (D-114)** | **0.92** | **0.47 / 0.51** | **0.62** | **0.64** | **0.99** (0.69) | **in use** |
 
 v5.2 by source: Ombudsman P 0.40 / R 0.49, failure mode 0.62, stage 0.56;
 App Store reviews P 1.00 / R 0.80; Google Play P 0.83 / R 0.71; India review

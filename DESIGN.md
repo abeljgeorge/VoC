@@ -26,14 +26,14 @@
  ┌──────────────┐  collect   ┌──────────┐   stage 0 reads   ┌──────────────────────────────┐
  │ ombudsman    │──────────▶ │  raw/    │ ────────────────▶ │ orchestrator (graph runner)  │
  │ regulator DB │  (polite,  │ (files)  │                   │  s0 → s1 → s2 → s3 → s4      │
- │ app reviews  │  network)  └──────────┘                   │  [s5, s6 ⇄ s7 planned]       │
+ │ app reviews  │  network)  └──────────┘                   │  → s5 → s6 ⇄ s7              │
  └──────────────┘                                           └──────────────┬───────────────┘
                                                                            │ reads/writes
                                                                   SQLite voc_<domain>.db
                                                                            │
-                                         redacted theme summaries only ────┤──── export (planned)
+                                         redacted theme summaries only ────┤──── export (voc.export)
                                                      ▼                     ▼
-                                           Groq / Gemini (planned)   read-only Streamlit (planned)
+                                           Groq / Gemini (or local)  static HTML dashboard
 ```
 
 - **Collection is separate from the pipeline.** `python -m voc.collect` fetches
@@ -116,7 +116,7 @@ CREATE TABLE theme_breakdown (theme_id TEXT REFERENCES themes(id), dimension TEX
   value TEXT, n_items INTEGER, PRIMARY KEY (theme_id, dimension, value));
 CREATE TABLE verified_quotes (pain_point_id TEXT PRIMARY KEY REFERENCES pain_points(id),
   verified INTEGER NOT NULL);
--- Stages 5-7 (tables exist; stages planned)
+-- Stages 5-7
 CREATE TABLE churn_flags (...); CREATE TABLE recommendations (...); CREATE TABLE critic_verdicts (...);
 -- Cross-cutting
 CREATE TABLE run_log (run_id, stage, input_hash, status, model, latency_ms, tokens, error, created_at);
@@ -155,13 +155,15 @@ class ThemeName(BaseModel):
     summary: str = Field(max_length=200)   # redacted, cloud-safe
 ```
 
-### Stages 5–7 (planned)
+### Stages 5–7
 
 ```python
 class ChurnJudgment(BaseModel):            # flag names from pack.CHURN_FLAGS
     flags: list[str]; confidence: float (0..1)
 class Recommendation(BaseModel):
     title: str; rationale: str; theme_ids: list[str]   # must reference real themes
+class CriticChecks(BaseModel):             # stage 7 asks these; code derives Verdict
+    themes_match: bool; supported: bool      # vagueness + numbers checked by code
 class Verdict(BaseModel):
     verdict: Literal["approve", "reject"]
     reason: Optional[Literal["vague", "uncited", "unsupported"]]  # required iff reject
@@ -237,8 +239,9 @@ run". Tests: `tests/test_fallback.py`.
 stage 0, 1, 4  no model
 stage 2        load LLM (Ollama) → extract
 stage 3        unload LLM, load embedder → cluster → unload embedder, load LLM → name themes
-stage 5        LLM (planned)
-stage 6, 7     cloud (planned), no local model
+stage 5        LLM (phi4-mini) on keyword snippets only
+stage 6        recommender: Groq when wired, else phi4-mini
+stage 7        critic: Gemini when wired, else qwen3:4b with reasoning (swapped in, I6)
 ```
 
 ---

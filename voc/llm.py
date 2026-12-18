@@ -40,6 +40,11 @@ T = TypeVar("T", bound=BaseModel)
 LOCAL_MODEL = os.environ.get("VOC_LOCAL_MODEL", "phi4-mini")
 
 _CLOUD_ROUTES = {"recommender", "critic"}
+# Local stand-ins while a cloud route is not wired / has no key (D-112). The
+# critic must be a DIFFERENT model family from the recommender, or it would be
+# grading its own work: phi4-mini (Microsoft) recommends, qwen3 (Alibaba) critiques.
+CRITIC_LOCAL_MODEL = os.environ.get("VOC_CRITIC_MODEL", "qwen3:4b")
+_LOCAL_FOR_ROUTE = {"recommender": None, "critic": CRITIC_LOCAL_MODEL}
 
 # A normal stage-2 answer is 200-400 tokens. Small models sometimes fall into a
 # repetition loop and generate thousands, which takes minutes per item and can
@@ -101,8 +106,14 @@ def complete_ex(
             )
         # TODO(stages 6-7): wire Groq (recommender) and Gemini (critic). Until
         # then, degrade to local so the pipeline still runs end-to-end.
-        print(f"    [llm] cloud route '{route}' not wired yet — falling back to local")
+        stand_in = _LOCAL_FOR_ROUTE[route]
         route = "local"
+        if model is None and stand_in is not None:
+            # explicit stand-in model, made resident first (I6); no fallback
+            # chain, so the critic never silently becomes the recommender's model
+            _make_resident(stand_in)
+            return Completion(_complete_local(prompt, schema, stand_in, system, max_retries,
+                                              think=route == "critic"), stand_in)
 
     if route != "local":
         raise LLMError(f"unknown route '{route}'")
@@ -134,8 +145,11 @@ def _make_resident(model: str) -> None:
 
 
 def _complete_local(
-    prompt: str, schema: type[T], model: str, system: str | None, max_retries: int
+    prompt: str, schema: type[T], model: str, system: str | None, max_retries: int,
+    think: bool = False,
 ) -> T:
+    """think=True lets a hybrid reasoning model reason before answering: only the
+    critic uses it (D-119), with a larger output budget for the hidden trace."""
     try:
         import ollama
     except ImportError as exc:  # keep the message actionable
@@ -159,8 +173,8 @@ def _complete_local(
                 messages=messages,
                 format=json_schema,          # Ollama structured output
                 options={"temperature": 0,           # deterministic
-                         "num_predict": MAX_OUTPUT_TOKENS},  # stop runaway loops
-                **_thinking_off(model),
+                         "num_predict": MAX_OUTPUT_TOKENS * (4 if think else 1)},
+                **({"think": True} if think else _thinking_off(model)),
             )
             content = _content_of(resp)
             return schema.model_validate_json(content)
