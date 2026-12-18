@@ -28,5 +28,5 @@ pypdf>=5.0               # FOS decision PDFs -> text
 groq>=0.13               # recommender
 google-genai>=0.3        # critic (Gemini)
 
-# ---- Tier 6: dashboard ----
-streamlit>=1.40          # read-only dashboard
+# ---- Dashboard: no dependency ----
+# `python -m voc.export` writes one static HTML file (D-113); Streamlit not used.

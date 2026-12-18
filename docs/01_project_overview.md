@@ -55,11 +55,11 @@ onboarding"*.
 ## 1.4 Architecture
 
 ```
- python -m voc.collect          python -m voc.orchestrator --domain <pack>        python -m voc.report
+ python -m voc.collect          python -m voc.orchestrator --domain <pack>        python -m voc.export
  (network, polite)              (offline, local)                                  (read-only)
  ┌──────────────┐   raw/   ┌────────────────────────────────────────────────┐   ┌──────────────┐
- │ FOS / CFPB / │ ───────▶ │ s0 ingest → s1 clean → s2 extract → s3 themes  │──▶│ themes, counts│
- │ App Store    │          │            → s4 evidence    [s5–s7 planned]    │   │ quotes, grid  │
+ │ FOS / CFPB / │ ───────▶ │ s0 ingest → s1 clean → s2 extract → s3 themes  │──▶│ HTML dashboard│
+ │ App Store    │          │ → s4 evidence → s5 signals → s6 ⇄ s7 critic    │   │ (+ voc.report)│
  └──────────────┘          └──────────────────┬─────────────────────────────┘   └──────────────┘
                                               │ reads/writes
                                        SQLite: voc_<pack>.db

@@ -23,9 +23,9 @@ returns counted, quoted evidence:
    and journey stage, with a word-for-word quote;
 4. cluster pain points into themes;
 5. count the evidence in code and keep only verified quotes;
-6. *(planned)* flag escalation / churn signals, recommend what to fix, and have
+6. *(built 18 Dec)* flag escalation / churn signals, recommend what to fix, and have
    a second model critique the recommendations;
-7. *(planned)* show it all in a read-only dashboard.
+7. *(built 18 Dec)* show it all in a read-only dashboard.
 
 **First subject: American Express card disputes, US + UK + India, 2024–2026**, driven
 by the case study *Amex Dispute Experience — Product Strategy* (five failure
@@ -68,9 +68,9 @@ pack*. Another company or domain is a new pack, not new code.
 | 2 | Extract | clean text | pain points: issue, failure mode, journey stage, severity, quote | local LLM |
 | 3 | Themes | pain points | named themes | local embeddings + LLM |
 | 4 | Evidence | themes | counts, weighted scores, breakdowns, verified quotes | local code |
-| 5 | Escalation / churn signals | clean text | flags (close account, switch issuer, regulator escalation …) | rules + local LLM (planned) |
-| 6 | Recommender | themes, counts, flags | ranked fixes with rationale | free cloud LLM (planned) |
-| 7 | Critic | recommendations | approve / reject with reason | free cloud LLM, different family (planned) |
+| 5 | Escalation / churn signals | clean text | flags (close account, switch issuer, regulator escalation …) | keywords + local LLM (built, D-111) |
+| 6 | Recommender | themes, counts, flags | ranked fixes with rationale | free cloud LLM; local phi4-mini until keys exist (built, D-112) |
+| 7 | Critic | recommendations | approve / reject with reason | free cloud LLM, different family; local qwen3:4b until keys exist (built, D-112) |
 
 ## 0.5 Tool choices
 
@@ -86,7 +86,7 @@ pack*. Another company or domain is a new pack, not new code.
 | Redaction | Presidio (regex fallback today) | regex only | Standard open-source PII tool |
 | Tracing | SQLite run log | Langfuse (Docker) | No extra RAM |
 | Evals | own Python scorers + golden set | Promptfoo, Ragas | Same verification rules as the pipeline |
-| Dashboard | Streamlit, read-only, free host | Gradio, Next.js | Fastest path |
+| Dashboard | Streamlit, read-only, free host → **built as one static HTML file** (D-113) | Gradio, Next.js | Fastest path; static HTML needs no server at all |
 
 ## 0.6 Model bake-off rule
 
@@ -112,12 +112,20 @@ If no small model is good enough: a 7–8B model, or a cloud model for stage 2
 Golden set: 50 items now, growing to 100–150 with a held-out portion. Include
 a failure analysis.
 
-## 0.8 Dashboard (planned)
+## 0.8 Dashboard (built 18 Dec as static HTML, D-113 / D-120)
 
 Sidebar filters (market, source, date); cards (items analysed, top theme,
 escalation count, new themes); themes ranked by weighted score; failure mode ×
 journey stage heat-map; trend over time; quote panel with source links;
 recommendations tab with the critic's verdict.
+
+**As built:** market, source and severity filters; KPI tiles; failure mode ×
+journey stage map that focuses the page; customer reactions; problems ranked
+by weighted score; side panel with quotes and source links; recommendations
+with the critic's verdict. **Not built:** the date filter and trend over time
+(D-123: the collected Ombudsman decisions are skewed to Aug–Oct 2026, so a
+trend line would show the collection, not customers). Guide:
+[10_dashboard_guide.md](10_dashboard_guide.md).
 
 ## 0.9 Portfolio packaging
 

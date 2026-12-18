@@ -100,9 +100,21 @@ was used first because it fits the 4 GB GPU. The bake-off itself was deferred
 | 18 Dec | **Fallbacks built** (D-086 to D-090): model fallback chain, Ollama retry, `partial` stage status, `--retry-failed`, answering model recorded. 6 tests with a fake Ollama pass. | User request. |
 | 18 Dec, 12:46 | phi4-mini + prompt v2 + quote cap scored. **phi4-mini kept**, qwen3:4b = fallback (D-091). | Rule D-053. |
 | 18 Dec | **India added** (D-092): Amex India App Store reviews; Amex India annual complaint disclosures FY23-24 to FY25-26 (new `public_complaint_stats` table, D-093); India redaction (D-094); App Store empty-page fix (D-095). Researched and rejected: consumercomplaints.in, Indian Kanoon; Google Play awaiting decision. | To compare with the case study and with the Gemini / OpenAI / Anthropic studies. |
-
 | 18 Dec | User: collect Google Play (the case study used it) → 134 relevant reviews (D-097). Stage-3 test restored as a neutral fixture; new clustering eval run in isolation: synthetic purity 0.68, **Amex purity 0.36 (2 themes for 7 failure modes)** (D-098). Ombudsman filter widened, +3 dispute decisions (D-099). | — |
 | 18 Dec | **Full re-run started**: 332 items (167 Ombudsman, 31 App Store, 134 Google Play), prompt v2 + quote cap, phi4-mini with qwen3:4b fallback, `--retry-failed`. Log: `evals/results/run_2026-12-18_full.log`. | Results before this run predate prompt v2, the collector fix, India and Google Play. |
+
+## 3.8b Phase 9 — Prompt v5.2, stages 5–7, dashboard, public repo (18 Dec 2026)
+
+| When | What | Why / outcome |
+|---|---|---|
+| 18 Dec, afternoon | New failure modes `fraud_marker` (CIFAS) and `dispute_setup` (D-100, D-101); two-level themes, by failure mode first (D-102); per-source prompts (D-103); golden set extended to 70 items (D-104, D-105). Committed `5e6fbcf`. | User decisions on scope; stage 3 had merged 7 failure modes into 2 themes. |
+| 18 Dec | **Prompt v5.2** combines the best of v2–v4 (D-106); **quote snapping** raises verbatim quotes from 0.67–0.76 to 0.98–0.99 (D-107); fixed outcome stage for decision failure modes (D-108); same-problem theme merge, 26 → 22 themes (D-109). Committed `e512189`. | User: if v5 doesn't win, improve it rather than keep old prompts. |
+| 18 Dec | Compensation requests become a signal, not a pain point (D-110); prompt v6 tried and archived, compensation dropped in code instead (D-114); HDBSCAN `leaf` selection (D-115). | User option 1 and option C. |
+| 18 Dec | **Stages 5–7 built:** customer-reaction signals (D-111, D-118); recommender, one call per code-picked theme (D-112, D-117); critic with code checks plus qwen3:4b with reasoning (D-116, D-119). End-to-end run: 5 recommendations, 1 approved, 4 needs review. | User: finish building the pipeline. |
+| 18 Dec | **Dashboard** as one static HTML file (D-113), then redesigned for product managers: clickable map, reaction filter, ranked problems, side panel (D-120). Guide: `docs/10`. Committed `96c022b`. | User: too text-heavy; make it interactive. |
+| 18 Dec, ~20:27 | **No source texts in the public repo** (D-121): golden sheet and saved model answers made local-only; public labels store quotes as spans; git history rewritten and force-pushed (backup bundle kept outside the repo). | Repo is public; the texts are not ours to republish. |
+| 18 Dec, ~20:55 | **Case study comparison**, claim by claim (D-122, `docs/11`). | User: compare once the pipeline is built. |
+| 18 Dec, evening | README shows dashboard screenshots; docs brought up to date (D-123). | People opening the GitHub link should see the output. |
 
 ## 3.9 Deviations from the plan
 
@@ -121,6 +133,9 @@ was used first because it fits the 4 GB GPU. The bake-off itself was deferred
 | Stage-2 checkpointing | 17 Dec | Long runs on a laptop must survive crashes. |
 | Golden-set builder and scorer for public data | 17 Dec | No planted ground truth exists for real data. |
 | Output-token cap, quote-length cap, thinking-off | 18 Dec | Small models loop; qwen3 thinks by default. |
+| Quote snapping | 18 Dec | Most invented quotes were stitched from real pieces; snapping keeps the longest exact piece (D-107). |
+| Customer-reaction signals incl. compensation | 18 Dec | Compensation is the customer's reaction, not the issuer's failure (D-110). |
+| Public labels with quote spans | 18 Dec | Public repo must not republish source texts (D-121). |
 
 ### Changed / diverted
 
@@ -133,6 +148,8 @@ was used first because it fits the 4 GB GPU. The bake-off itself was deferred
 | US text data | CFPB narratives → CFPB structured counts + App Store reviews | Narratives no longer published. |
 | Stage-2 schema | static Pydantic model → generated from the pack taxonomy | New domains need no schema code. |
 | Labelling | user labels the golden set → Claude labels, user spot-checks | User request; marked `reviewed=claude` for transparency. |
+| Dashboard | Streamlit app → one static HTML file | No server or hosting needed; can never call a model (D-113). |
+| Recommender / critic | cloud models (Groq / Gemini) → local phi4-mini / qwen3:4b stand-ins | No API keys yet; same call sites when keys arrive (D-112). |
 
 ### Skipped or deferred
 
@@ -140,9 +157,9 @@ was used first because it fits the 4 GB GPU. The bake-off itself was deferred
 |---|---|---|
 | Whisper (audio) and OCR (screenshots) in stage 0 | not built; dependencies removed | No Amex public source needs them (D-083). |
 | Presidio/spaCy redaction | not installed; regex fallback runs | Names not redacted by code (FOS already anonymised). Must fix before private data. |
-| Stages 5–7, export, dashboard | deferred (agreed 17 Dec) | Wait for trustworthy stage-2/3 output. |
+| Stages 5–7, export, dashboard | deferred 17 Dec, **built 18 Dec** (D-111 to D-120) | Waited for trustworthy stage-2/3 output. |
 | Reddit | deferred ("add it later") | Needs API credentials. |
 | India market | dropped 17 Dec, **re-added 18 Dec** | D-092: to compare with the case study. |
-| Stage-3 tuning (over-splitting) | deferred | Fix extraction first; clustering quality depends on it. |
+| Stage-3 tuning (over-splitting) | deferred, then **done 18 Dec**: two-level themes, same-problem merge, leaf selection (D-102, D-109, D-115) | Fixed extraction first; clustering quality depends on it. |
 | Shortening Ombudsman texts for speed | rejected | Would remove 62% of decisions' later journey stages. |
 | Original model bake-off (phi4-mini vs Gemma 3 vs Qwen3) | started 18 Dec on Amex golden set (phi4-mini vs qwen3:4b) | Needed a labelled set first. |

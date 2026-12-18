@@ -35,7 +35,6 @@ class Stage(Protocol):
 
 
 # Register stages here. Order does not matter — DEPS define execution order.
-# Later stages (s5_churn ... s7_critic) slot in as their modules land.
 REGISTRY: list[Stage] = [s0_ingest, s1_clean, s2_extract, s3_themes, s4_evidence,
                           s5_signals, s6_recommend, s7_critic]  # type: ignore[list-item]
 

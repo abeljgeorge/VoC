@@ -1,5 +1,11 @@
 # 7. Amex results — first run (17 Dec 2026)
 
+> **Superseded.** This is the first run, kept for the record. The final 18 Dec
+> run (prompt v5.2, 332 texts incl. India and Google Play, stages 0–7) is in
+> the dashboard (`py -m voc.export`, [guide](10_dashboard_guide.md)); its
+> findings are summarised against the case study in
+> [11_case_study_comparison.md](11_case_study_comparison.md).
+
 Pipeline run with **phi4-mini and extraction prompt v1**, before the golden-set
 tuning. Treat as a first look; the extraction quality limits are measured in
 [evals](05_evals_and_models.md). Regenerate with
