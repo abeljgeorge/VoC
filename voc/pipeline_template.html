@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoC Copilot · how the pipeline works</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f5f5f3; --surface: #ffffff; --line: #e6e6e3; --hover: #f0f5fc;
+  --text: #191919; --muted: #6b6b6b; --faint: #9a9a9a;
+  --accent: #257de0; --agent-bg: #eef5fe; --agent-line: #9dc8f7;
+  --code-bg: #ffffff; --code-line: #cfcfcb; --store-bg: #fafaf8;
+  --edge: #c9c9c4; --good: #0aac23; --warn: #e08a00; --serious: #e0522c;
+  --shadow: 0 8px 28px rgba(0,0,0,.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --line: #2c2c2c; --hover: #1d2733;
+    --text: #efefef; --muted: #a3a3a3; --faint: #777;
+    --accent: #338ced; --agent-bg: #13263d; --agent-line: #1f5aa3;
+    --code-bg: #1e1e1e; --code-line: #3a3a3a; --store-bg: #161616;
+    --edge: #444; --good: #2fbf4a; --warn: #f0a020; --serious: #f06a45;
+    --shadow: 0 8px 28px rgba(0,0,0,.5);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.viz-root { background: var(--bg); color: var(--text); min-height: 100vh; }
+button { font: inherit; color: inherit; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+a { color: var(--accent); }
+.bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 14px 0 12px; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; font-weight: 600; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin-left: auto; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend b { width: 16px; height: 12px; border-radius: 3px; display: inline-block; border: 1.5px solid; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+svg { width: 100%; height: auto; display: block; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+/* nodes */
+.node { cursor: pointer; outline: none; }
+.node rect.box { stroke-width: 1.5; transition: stroke .2s, filter .2s; }
+.node.code rect.box { fill: var(--code-bg); stroke: var(--code-line); }
+.node.agent rect.box { fill: var(--agent-bg); stroke: var(--agent-line); }
+.node.store rect.box, .node.src rect.box { fill: var(--store-bg); stroke: var(--code-line); stroke-dasharray: 5 4; }
+.node:hover rect.box, .node:focus-visible rect.box { stroke: var(--accent); }
+.node.sel rect.box { stroke: var(--accent); stroke-width: 2.5; }
+.node .t { font-size: 13px; font-weight: 650; fill: var(--text); }
+.node .s { font-size: 11px; fill: var(--muted); }
+.node .v { font-size: 15px; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+.node .chip rect { fill: var(--surface); stroke: var(--agent-line); }
+.node .chip text { font-size: 10px; fill: var(--accent); font-weight: 600; }
+.node .st { font-size: 10.5px; font-weight: 600; }
+.node.running rect.box { stroke: var(--accent); stroke-width: 2.5; animation: pulse 1s ease-in-out infinite; }
+.node.done rect.box { stroke: var(--good); }
+.node.dim { opacity: .45; }
+@keyframes pulse { 50% { filter: drop-shadow(0 0 6px var(--accent)); } }
+.frame { fill: none; stroke: var(--line); stroke-width: 1.5; rx: 16; }
+.frame-hit { fill: transparent; cursor: pointer; }
+.frame-label { font-size: 12px; font-weight: 700; fill: var(--muted); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+
+/* edges */
+.edge { fill: none; stroke: var(--edge); stroke-width: 1.6; }
+.flow { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-dasharray: 2 12; stroke-linecap: round; opacity: .55;
+  animation: run 1.6s linear infinite; }
+.flow.loop { stroke-dasharray: 2 10; }
+.flow.hot { opacity: 1; stroke-width: 3; animation-duration: .5s; }
+.flow.off { display: none; }
+.elabel { font-size: 10.5px; fill: var(--muted); }
+@keyframes run { to { stroke-dashoffset: -28; } }
+@media (prefers-reduced-motion: reduce) { .flow, .node.running rect.box { animation: none; } }
+
+/* log + details */
+#log { font: 11.5px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--bg); border-radius: 10px;
+  padding: 10px 12px; height: 300px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+#log .ok { color: var(--good); } #log .re { color: var(--faint); } #log .hd { color: var(--text); font-weight: 600; }
+#log .wa { color: var(--warn); }
+.k { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin: 12px 0 4px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.facts div { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+.facts b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 11.5px; color: var(--muted); }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--agent-bg); color: var(--accent); margin: 2px 4px 2px 0; }
+.pill.code { background: var(--bg); color: var(--muted); }
+code { font-size: 12px; background: var(--bg); padding: 1px 5px; border-radius: 5px; }
+.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+@media (max-width: 900px) { .rules { grid-template-columns: 1fr 1fr; } }
+.rule { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: var(--muted); }
+.rule b { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <header>
+    <div><h1>How the pipeline works</h1><div class="meta" id="meta"></div></div>
+    <a href="dashboard.html">← Back to the dashboard</a>
+  </header>
+  <div class="bar">
+    <button class="btn" id="play">▶ Replay last run</button>
+    <button class="btn ghost" id="flowBtn" aria-pressed="true">Pause flow</button>
+    <div class="legend">
+      <span><b style="background:var(--agent-bg);border-color:var(--agent-line)"></b>AI agent (local model)</span>
+      <span><b style="background:var(--code-bg);border-color:var(--code-line)"></b>Code, no model</span>
+      <span><b style="background:var(--store-bg);border-color:var(--code-line);border-style:dashed"></b>Data</span>
+      <span>Click any box for details</span>
+    </div>
+  </div>
+  <div class="card"><svg id="map" viewBox="0 0 1200 580" role="img" aria-label="Pipeline flow chart"></svg></div>
+  <div class="grid">
+    <section class="card"><h2>Run log</h2><div id="log"></div></section>
+    <section class="card" id="detail"></section>
+  </div>
+  <div class="rules" id="rules"></div>
+</main>
+</div>
+<script>
+const D = /*__BUNDLE__*/null;
+const F = D.flow, N = F.counts, ST = F.stages, M = F.models;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n ?? 0).toLocaleString("en-GB");
+const dur = ms => ms == null ? "–" : ms < 1000 ? `${ms} ms` : ms < 60000 ? `${(ms / 1000).toFixed(0)} s`
+  : `${(ms / 60000).toFixed(ms < 600000 ? 1 : 0)} min`;
+const SRCN = N.sources || {};
+const fb = (M.fallback || []).filter(m => m !== M.extract).join(", ") || "none";
+
+// ---- nodes: x, y, w, h, kind, title, subtitle, value, model chip, stage id, details
+const W = 118, H = 78;
+const NODES = {
+  fos:   { x: 16, y: 40,  w: 150, h: 48, kind: "src", t: "Ombudsman decisions", s: "UK · text", v: SRCN.ombudsman_decision },
+  app:   { x: 16, y: 100, w: 150, h: 48, kind: "src", t: "App Store reviews", s: "US · UK · IN", v: SRCN.app_review },
+  play:  { x: 16, y: 160, w: 150, h: 48, kind: "src", t: "Google Play reviews", s: "US · UK · IN", v: SRCN.play_review },
+  cfpb:  { x: 16, y: 220, w: 150, h: 48, kind: "src", t: "CFPB complaints", s: "US · counts only", v: N.cfpb },
+  india: { x: 16, y: 280, w: 150, h: 48, kind: "src", t: "Amex India reports", s: "RBI disclosure · years", v: N.india_stats },
+  collect: { x: 196, y: 146, w: 124, h: H, kind: "code", t: "Collect", s: "polite, network", stage: null },
+  raw:   { x: 196, y: 300, w: 124, h: 56, kind: "store", t: "raw/ files", s: "git-ignored" },
+  s0: { x: 372, y: 146, w: W, h: H, kind: "code",  t: "0 · Ingest", s: "texts", v: N.items, stage: "s0_ingest" },
+  s1: { x: 508, y: 146, w: W, h: H, kind: "code",  t: "1 · Clean", s: "kept, redacted", v: N.clean, stage: "s1_clean" },
+  s2: { x: 644, y: 146, w: W, h: H, kind: "agent", t: "2 · Extract", s: "pain points", v: N.pain_points, chip: M.extract, stage: "s2_extract" },
+  s3: { x: 784, y: 46,  w: W, h: H, kind: "agent", t: "3 · Themes", s: "problems", v: N.themes, chip: "e5 + " + M.extract, stage: "s3_themes" },
+  s5: { x: 784, y: 262, w: W, h: H, kind: "agent", t: "5 · Signals", s: "reactions", v: N.flags, chip: M.extract, stage: "s5_signals" },
+  s4: { x: 920, y: 46,  w: W, h: H, kind: "code",  t: "4 · Evidence", s: "verified quotes", v: N.quotes_verified, stage: "s4_evidence" },
+  s6: { x: 1056, y: 146, w: W, h: H, kind: "agent", t: "6 · Recommend", s: "recommendations", v: N.recommendations, chip: M.extract, stage: "s6_recommend" },
+  s7: { x: 1056, y: 290, w: W, h: H, kind: "agent", t: "7 · Critic", s: "approved", v: N.approved, chip: M.critic, stage: "s7_critic" },
+  db: { x: 372, y: 296, w: 390, h: 48, kind: "store", t: "SQLite database", s: "every stage reads and writes here; git-ignored" },
+  export: { x: 1056, y: 414, w: W, h: 62, kind: "code", t: "Export", s: "no model" },
+  dash:   { x: 1056, y: 508, w: W, h: 62, kind: "store", t: "Dashboard", s: "this page too" },
+};
+const EDGES = [
+  ...["fos", "app", "play", "cfpb", "india"].map(s => [s, "collect"]),
+  ["collect", "raw", "down"], ["raw", "s0"], ["s0", "s1"], ["s1", "s2"], ["s2", "s3"], ["s2", "s5"],
+  ["s3", "s4"], ["s4", "s6"], ["s5", "s6"], ["s6", "s7", "downL"], ["s7", "s6", "loop"],
+  ["s7", "export", "down"], ["export", "dash", "down"],
+];
+
+const svgNS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
+const svg = $("#map");
+el("defs", {}, svg).innerHTML = `<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--edge)"/></marker>`;
+
+// orchestrator frame
+const frame = el("g", { tabindex: 0, role: "button", "aria-label": "Orchestrator" }, svg);
+el("rect", { class: "frame", x: 352, y: 14, width: 836, height: 380, rx: 16 }, frame);
+el("rect", { class: "frame-hit", x: 352, y: 14, width: 836, height: 26 }, frame);
+el("text", { class: "frame-label", x: 368, y: 34 }, frame).textContent = "Orchestrator · runs stages 0–7 in dependency order";
+frame.onclick = () => show("orch"); frame.onkeydown = e => { if (e.key === "Enter") show("orch"); };
+
+function path(a, b, mode) {
+  const A = NODES[a], B = NODES[b];
+  if (mode === "down") return `M${A.x + A.w / 2},${A.y + A.h} L${B.x + B.w / 2},${B.y}`;
+  if (mode === "downL") return `M${A.x + 38},${A.y + A.h} L${B.x + 38},${B.y}`;
+  if (mode === "loop") return `M${A.x + 80},${A.y} L${B.x + 80},${B.y + B.h}`;
+  const x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = B.x, y2 = B.y + B.h / 2, m = (x1 + x2) / 2;
+  return `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`;
+}
+const edgeEls = {};
+const gE = el("g", {}, svg);
+EDGES.forEach(([a, b, mode]) => {
+  const d = path(a, b, mode);
+  el("path", { class: "edge", d, "marker-end": "url(#ar)" }, gE);
+  edgeEls[a + ">" + b] = el("path", { class: "flow" + (mode === "loop" ? " loop" : ""), d }, gE);
+});
+el("text", { class: "elabel", x: NODES.s7.x + 86, y: NODES.s7.y - 26 }, gE).textContent = "revise";
+el("text", { class: "elabel", x: NODES.s7.x + 86, y: NODES.s7.y - 13 }, gE).textContent = `≤ 2×`;
+
+// node boxes
+const nodeEls = {};
+const gN = el("g", {}, svg);
+const STATUS = { ok: ["✓ ran", "var(--good)"], skipped_cache: ["↺ reused", "var(--faint)"],
+  partial: ["! partial", "var(--warn)"], failed: ["✕ failed", "var(--serious)"] };
+for (const [id, n] of Object.entries(NODES)) {
+  const g = el("g", { class: `node ${n.kind}`, tabindex: 0, role: "button", "aria-label": n.t }, gN);
+  el("rect", { class: "box", x: n.x, y: n.y, width: n.w, height: n.h, rx: 12 }, g);
+  const tx = n.x + 12;
+  if (n.kind === "src") {
+    el("text", { class: "t", x: tx, y: n.y + 20 }, g).textContent = n.t;
+    el("text", { class: "s", x: tx, y: n.y + 36 }, g).textContent = n.s;
+    el("text", { class: "v", x: n.x + n.w - 12, y: n.y + 38, "text-anchor": "end", style: "font-size:14px" }, g).textContent = fmt(n.v);
+  } else if (id === "db") {
+    el("text", { class: "t", x: tx, y: n.y + 19 }, g).textContent = "▤ " + n.t;
+    el("text", { class: "s", x: tx, y: n.y + 34 }, g).textContent = n.s;
+  } else {
+    el("text", { class: "t", x: tx, y: n.y + 20 }, g).textContent = n.t;
+    if (n.v != null) {
+      const v = el("text", { class: "v", x: tx, y: n.y + 42 }, g); v.textContent = fmt(n.v); n.vEl = v;
+      el("text", { class: "s", x: tx, y: n.y + 57 }, g).textContent = n.s;
+    } else el("text", { class: "s", x: tx, y: n.y + 38 }, g).textContent = n.s;
+    if (n.chip) {
+      const c = el("g", { class: "chip" }, g), label = n.chip.length > 17 ? n.chip.slice(0, 16) + "…" : n.chip;
+      const cw = 8 + label.length * 5.9;
+      el("rect", { x: n.x + n.w - cw - 6, y: n.y - 9, width: cw, height: 17, rx: 8.5 }, c);
+      el("text", { x: n.x + n.w - 6 - cw / 2, y: n.y + 3, "text-anchor": "middle" }, c).textContent = label;
+    }
+    if (n.stage && ST[n.stage]) {
+      const [lab, col] = STATUS[ST[n.stage].last_status] || ["", "var(--faint)"];
+      const s = el("text", { class: "st", x: tx, y: n.y + n.h - 7, fill: col }, g); s.textContent = lab; n.stEl = s;
+    }
+  }
+  g.onclick = () => show(id); g.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(id); } };
+  nodeEls[id] = g;
+}
+
+// ---- details
+const stageFacts = id => { const s = ST[NODES[id]?.stage]; if (!s) return "";
+  return `<div class="facts"><div><b>${dur(s.full_ms)}</b><span>full run${s.full_model && s.full_model !== "embedder" ? " · " + esc(s.full_model) : ""}</span></div>
+    <div><b>${esc((STATUS[s.last_status] || [s.last_status || "–"])[0])}</b><span>last run</span></div>
+    <div><b>${s.deps.length ? s.deps.map(d => d.split("_")[0].slice(1)).join(" + ") : "–"}</b><span>waits for stage</span></div></div>`; };
+const pills = (kind, model) => kind === "agent" ? `<span class="pill">AI agent</span>${model ? `<span class="pill">${esc(model)}</span>` : ""}`
+  : `<span class="pill code">${kind === "code" ? "code, no model" : "data"}</span>`;
+const INFO = {
+  orch: { h: "Orchestrator", b: `<span class="pill code">code, no model</span>
+    <p>Runs the stages in dependency order: 0 → 1 → 2 → 3 → 4 → 5 → 6 ⇄ 7. Stage 5 needs only stage 2, not 3–4, but stages run one at a time because only one model fits in memory. For each stage it:</p>
+    <ol><li>hashes the stage's inputs (data, prompt, model, settings);</li>
+    <li>skips the stage if a run with the same hash already succeeded (cache);</li>
+    <li>loads the one model the stage needs and unloads the rest, so it fits a 4 GB GPU;</li>
+    <li>runs it and writes a run-log row: status, model, time.</li></ol>
+    <p>One failed text goes to a dead-letter table and the run continues (${fmt(N.dead_letter)} so far, ${fmt(N.dead_letter_open)} open). A failed stage stops the run; the next run resumes there.</p>
+    <code>py -m voc.orchestrator --domain ${esc(D.meta.pack)}</code>` },
+  fos: { h: "UK Financial Ombudsman decisions", b: `${pills("src")}<p>Published decisions on complaints against Amex: the customer's story, Amex's response and the ombudsman's finding. The strongest evidence, weighted 1 (reviews 0.3). Found by keyword search (chargeback, Section 75, dispute, fraud); ${fmt(SRCN.ombudsman_decision)} in the window.</p>` },
+  app: { h: "App Store reviews", b: `${pills("src")}<p>Amex app reviews from the US, UK and India stores (public RSS feed), kept if they mention a dispute or fraud word. ${fmt(SRCN.app_review)} kept.</p>` },
+  play: { h: "Google Play reviews", b: `${pills("src")}<p>Amex Android app reviews from the US, UK and India, newest first back to 2024, kept if relevant. ${fmt(SRCN.play_review)} kept.</p>` },
+  cfpb: { h: "CFPB complaints (US)", b: `${pills("src")}<p>US Consumer Financial Protection Bureau records for Amex: issue, sub-issue, company response. No complaint text is published, so these are counted only and never sent to a model. ${fmt(N.cfpb)} rows.</p>` },
+  india: { h: "Amex India complaint reports", b: `${pills("src")}<p>Amex India's yearly complaint disclosures (RBI rules): totals and top categories. Counted only. ${fmt(N.india_stats)} years.</p>` },
+  collect: { h: "Collect", b: `${pills("code")}<p>Downloads public data into <code>raw/</code> politely: keyword searches, a pause between requests, robots.txt respected, no captcha bypass. It runs separately, so a pipeline run never touches the network and can be repeated exactly.</p><code>py -m voc.collect --domain ${esc(D.meta.pack)}</code>` },
+  raw: { h: "raw/ files", b: `${pills("store")}<p>The downloaded files, one folder per source. Stage 0 reads only these. Not on GitHub: the texts belong to their authors.</p>` },
+  s0: { h: "Stage 0 · Ingest", b: `${pills("code")}<p>Loads every source into one table of texts, each with source, market, date and link. Keeps only 2024–2026. CFPB rows and India reports go to their own tables.</p>` },
+  s1: { h: "Stage 1 · Clean", b: `${pills("code")}<p>Removes duplicates (${fmt(N.duplicates)}), tags the language and redacts personal data (card numbers, emails, phone numbers, names) before any model sees a text.</p>` },
+  s2: { h: "Stage 2 · Extract pain points", b: `${pills("agent", M.extract)}<p>The model reads each text and lists what the issuer did wrong, as checked JSON: issue, failure mode, journey stage, severity and a word-for-word quote. Code then:</p>
+    <ul><li>snaps each quote to the exact words in the source;</li><li>sets the stage to "outcome" for decision problems;</li><li>drops compensation requests (they are reactions, see stage 5).</li></ul>
+    <p>${fmt(N.in_scope)} of ${fmt(N.clean)} texts have a problem. If ${esc(M.extract)} fails, ${esc(fb)} takes over. Progress is saved after every text.</p>` },
+  s3: { h: "Stage 3 · Themes", b: `${pills("agent", M.extract)}<span class="pill">${esc(M.embedder.split("/").pop())}</span><p>Groups pain points into problems. First by failure mode; then by meaning, using embeddings and clustering (BERTopic). The model names each group and judges whether two groups describe the same problem; code merges them only if every pair agrees.</p>` },
+  s4: { h: "Stage 4 · Evidence", b: `${pills("code")}<p>No model, ever. Counts distinct texts per problem, weights them by source, breaks them down by market and stage, and keeps a quote only if it is found word for word in the source: ${fmt(N.quotes_verified)} of ${fmt(N.quotes_checked)}.</p>` },
+  s5: { h: "Stage 5 · Customer reactions", b: `${pills("agent", M.extract)}<p>Finds texts where the customer says they will cancel, close the account, switch issuer, go to a regulator, or wants compensation. Code finds sentences with the customer as the subject; the model confirms; a flag needs both. ${fmt(N.flags)} flags in ${fmt(N.flagged_items)} texts.</p>` },
+  s6: { h: "Stage 6 · Recommend", b: `${pills("agent", M.extract)}<p>Code picks the biggest problem in each failure mode (top 5) and builds a summary of counts with no raw text. The model writes one recommendation per problem. Code sets which problem it cites and rejects any number that is not in the summary.</p><p>Uses ${esc(M.extract)} until a Groq key is set.</p>` },
+  s7: { h: "Stage 7 · Critic", b: `${pills("agent", M.critic)}<p>Code checks first: vague titles ("Improve …") and invented numbers. Then a model from a different family, reasoning before it answers, checks: does it fit the problem, and is it supported by the data? If rejected, it goes back to stage 6 with the reason, at most twice, then to human review.</p>
+    <p>${fmt(N.approved)} approved, ${fmt(N.needs_review)} need review, after ${fmt(N.revisions)} revisions. Uses ${esc(M.critic)} until a Gemini key is set.</p>` },
+  db: { h: "SQLite database", b: `${pills("store")}<p>One file per domain (<code>voc_${esc(D.meta.pack)}.db</code>). Every stage reads its inputs from it and writes its outputs to it, plus the run log and the dead-letter table. Not on GitHub.</p>` },
+  export: { h: "Export", b: `${pills("code")}<p>Reads stored results only and writes the dashboard and this page as plain HTML files. Never calls a model.</p><code>py -m voc.export --domain ${esc(D.meta.pack)}</code>` },
+  dash: { h: "Dashboard", b: `${pills("store")}<p>One HTML file for product managers: where disputes break, top problems, customer reactions, recommendations. <a href="dashboard.html">Open it</a>.</p>` },
+};
+function show(id) {
+  Object.values(nodeEls).forEach(g => g.classList.remove("sel"));
+  nodeEls[id]?.classList.add("sel");
+  const i = INFO[id]; $("#detail").innerHTML = `<h2>${esc(i.h)}</h2>${i.b}${stageFacts(id)}`;
+}
+
+// ---- rules strip
+$("#rules").innerHTML = [
+  ["Code counts", "Every number is counted by code from stored rows. Models never produce counts."],
+  ["Quotes are real", "A quote is shown only if it is found word for word in its source."],
+  ["Checked output", "Every model answer must match a schema, or it is retried, then dead-lettered."],
+  ["Cache", "A stage whose inputs did not change is skipped. Re-runs are free."],
+  ["One model at a time", "Only the model the stage needs is loaded: fits a 4 GB GPU."],
+  ["Fallbacks", `If ${esc(M.extract)} fails, ${esc(fb)} takes over. A failed text never stops the run.`],
+  ["Privacy", "Personal data is redacted before any model sees a text. Only counts would go to a cloud model."],
+  ["Second opinion", "The critic is a different model family from the recommender, so it doesn't grade its own work."],
+].map(([h, b]) => `<div class="rule"><b>${h}</b>${b}</div>`).join("");
+
+// ---- replay
+const log = $("#log");
+const line = (cls, txt) => { log.insertAdjacentHTML("beforeend", `<div class="${cls}">${esc(txt)}</div>`); log.scrollTop = log.scrollHeight; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const animMs = ms => 450 + 420 * Math.log10(Math.max(ms || 100, 100) / 100);
+const hot = (key, on) => edgeEls[key]?.classList.toggle("hot", on);
+let flowOn = true;
+function setFlow(on) { flowOn = on; Object.values(edgeEls).forEach(e => e.classList.toggle("off", !on));
+  $("#flowBtn").textContent = on ? "Pause flow" : "Show flow"; $("#flowBtn").setAttribute("aria-pressed", on); }
+$("#flowBtn").onclick = () => setFlow(!flowOn);
+
+async function tick(n, target, ms) {
+  if (!n.vEl) return; const t0 = performance.now();
+  while (true) { const p = Math.min(1, (performance.now() - t0) / ms); n.vEl.textContent = fmt(Math.round(target * p)); if (p >= 1) break; await sleep(30); }
+}
+async function runNode(id, inEdges, msg, extra) {
+  const n = NODES[id], g = nodeEls[id], s = ST[n.stage] || {};
+  inEdges.forEach(k => hot(k, true));
+  g.classList.remove("dim"); g.classList.add("running");
+  if (n.stEl) { n.stEl.textContent = "● running"; n.stEl.setAttribute("fill", "var(--accent)"); }
+  const ms = animMs(s.full_ms);
+  await Promise.all([tick(n, n.v ?? 0, ms), sleep(ms)]);
+  if (extra) await extra();
+  g.classList.remove("running"); g.classList.add("done");
+  if (n.stEl) { n.stEl.textContent = "✓ done"; n.stEl.setAttribute("fill", "var(--good)"); }
+  inEdges.forEach(k => hot(k, false));
+  const reused = s.last_status === "skipped_cache";
+  line("ok", `✓ ${msg}  ·  ${dur(s.full_ms)}${s.full_model && s.full_model !== "embedder" ? "  ·  " + s.full_model : ""}`);
+  if (reused) line("re", `   last run: inputs unchanged, reused from cache`);
+}
+$("#play").onclick = async () => {
+  const btn = $("#play"); btn.disabled = true; setFlow(true); log.innerHTML = "";
+  Object.values(nodeEls).forEach(g => { g.classList.remove("done", "running", "sel"); g.classList.add("dim"); });
+  ["fos", "app", "play", "cfpb", "india", "raw", "collect", "db"].forEach(k => nodeEls[k].classList.remove("dim"));
+  line("hd", `▶ Replaying the last run · ${D.meta.company || ""} ${D.meta.pack} · real times, sped up`);
+  line("re", `  sources: ${fmt(N.items)} texts in raw/ + ${fmt(N.cfpb)} CFPB rows + ${fmt(N.india_stats)} India reports`);
+  await runNode("s0", ["raw>s0"], `0 Ingest     ${fmt(N.items)} texts loaded`);
+  await runNode("s1", ["s0>s1"], `1 Clean      ${fmt(N.clean)} kept, ${fmt(N.duplicates)} duplicates, personal data redacted`);
+  await runNode("s2", ["s1>s2"], `2 Extract    ${fmt(N.in_scope)} texts → ${fmt(N.pain_points)} pain points`);
+  await runNode("s3", ["s2>s3"], `3 Themes     ${fmt(N.pain_points)} pain points → ${fmt(N.themes)} problems`);
+  await runNode("s4", ["s3>s4"], `4 Evidence   ${fmt(N.quotes_verified)} of ${fmt(N.quotes_checked)} quotes verified`);
+  await runNode("s5", ["s2>s5"], `5 Signals    ${fmt(N.flags)} reactions in ${fmt(N.flagged_items)} texts`);
+  await runNode("s6", ["s4>s6", "s5>s6"], `6 Recommend  ${fmt(N.recommendations)} recommendations drafted`);
+  await runNode("s7", ["s6>s7"], `7 Critic     ${fmt(N.approved)} approved, ${fmt(N.needs_review)} sent to human review`, async () => {
+    const loops = Math.min(N.revisions, 4);
+    for (let k = 0; k < loops; k++) { hot("s7>s6", true); hot("s6>s7", true); await sleep(380); hot("s7>s6", false); hot("s6>s7", false); await sleep(120); }
+    if (N.revisions) line("wa", `   ⇄ ${fmt(N.revisions)} revisions: rejected recommendations sent back to stage 6 with the reason`);
+  });
+  hot("s7>export", true); nodeEls.export.classList.remove("dim"); nodeEls.export.classList.add("running"); await sleep(600);
+  nodeEls.export.classList.replace("running", "done"); hot("s7>export", false);
+  hot("export>dash", true); nodeEls.dash.classList.remove("dim"); nodeEls.dash.classList.add("done"); await sleep(500); hot("export>dash", false);
+  line("ok", `✓ Export     dashboard written · no model called`);
+  line("hd", `■ Done. Dead letters: ${fmt(N.dead_letter)} (${fmt(N.dead_letter_open)} open).`);
+  btn.disabled = false; btn.textContent = "▶ Replay again";
+};
+
+// ---- start
+const last = Object.values(ST).map(s => s.last_at).filter(Boolean).sort().pop();
+$("#meta").textContent = `${D.meta.company || ""} card disputes · 8 stages, 5 AI agents · last run ${last ? last.slice(0, 16).replace("T", " ") + " UTC" : "–"}`;
+line("re", "Press ▶ to replay the last run step by step.");
+show("orch");
+</script>
+</body>
+</html>

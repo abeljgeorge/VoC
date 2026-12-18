@@ -115,6 +115,7 @@ was used first because it fits the 4 GB GPU. The bake-off itself was deferred
 | 18 Dec, ~20:27 | **No source texts in the public repo** (D-121): golden sheet and saved model answers made local-only; public labels store quotes as spans; git history rewritten and force-pushed (backup bundle kept outside the repo). | Repo is public; the texts are not ours to republish. |
 | 18 Dec, ~20:55 | **Case study comparison**, claim by claim (D-122, `docs/11`). | User: compare once the pipeline is built. |
 | 18 Dec, evening | README shows dashboard screenshots; docs brought up to date (D-123). | People opening the GitHub link should see the output. |
+| 19 Dec | **Live pipeline flow chart** (D-124): `pipeline.html` with replay of the last run; Mermaid diagram + screenshot in the README. | User: show the agents and orchestrator as a live flow chart. |
 
 ## 3.9 Deviations from the plan
 

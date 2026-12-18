@@ -301,3 +301,12 @@ The page is built for a product manager finding problems:
 - **Collapsed:** India RBI disclosure; sources and method.
 
 User guide: [10_dashboard_guide.md](10_dashboard_guide.md).
+
+**Pipeline page** (`exports/<pack>/pipeline.html`, D-124): an animated flow
+chart of the sources, the orchestrator, stages 0–7, export and dashboard.
+Agents (model-run stages) are blue, code is neutral, data is dashed. Each box
+shows its count from the last run; "Replay last run" steps through the stages
+in run order with their real durations (sped up) and writes a run log; clicking
+a box explains what it does, its model and fallback, and how it fails. Numbers
+come from `run_log` and table counts only (`export.flow`). Linked from the
+dashboard header.

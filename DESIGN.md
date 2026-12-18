@@ -33,7 +33,7 @@
                                                                            │
                                          redacted theme summaries only ────┤──── export (voc.export)
                                                      ▼                     ▼
-                                           Groq / Gemini (or local)  static HTML dashboard
+                                           Groq / Gemini (or local)  static HTML dashboard + pipeline page
 ```
 
 - **Collection is separate from the pipeline.** `python -m voc.collect` fetches

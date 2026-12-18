@@ -16,6 +16,13 @@ shows as source code. `voc/dashboard_template.html` is only the empty
 template, so it shows a blank page. The page works offline and never calls a
 model. Every number comes from stored pipeline rows.
 
+## How the pipeline works
+
+The link "How the pipeline works →" at the top of the dashboard opens
+`pipeline.html`: a flow chart of every stage with its count from the last run.
+Press "Replay last run" to watch the stages run in order, and click any box to
+see what it does and which model runs it.
+
 ## How a PM finds a problem
 
 1. **Filter bar.** Pick a market (US, UK, IN), a source (App Store,

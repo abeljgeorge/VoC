@@ -1,7 +1,7 @@
 """Export — a read-only bundle + a self-contained HTML dashboard (D-113).
 
     python -m voc.export --domain card_disputes
-    -> exports/<pack>/bundle.json and exports/<pack>/dashboard.html
+    -> exports/<pack>/bundle.json, dashboard.html and pipeline.html
 
 Everything here is SQL over stored rows: no model is called (the dashboard
 never calls one either). Numbers come from stages 3-7 and the public stats
@@ -10,7 +10,9 @@ raw text: theme labels and summaries (written from redacted text), verified
 short quotes with their source links, counts, signals and recommendations.
 
 The dashboard is one HTML file with the bundle embedded: no server, no CDN,
-no build step. Open it locally or host it on any static host.
+no build step. Open it locally or host it on any static host. pipeline.html is
+an animated map of the agents and the orchestrator with the last run's real
+numbers (D-124), from run_log and table counts only.
 """
 from __future__ import annotations
 
@@ -21,11 +23,62 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import config, db, domains
+from . import config, db, domains, llm, orchestrator
 from .stages import s6_recommend
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = Path(__file__).resolve().parent / "dashboard_template.html"
+FLOW_TEMPLATE = Path(__file__).resolve().parent / "pipeline_template.html"
+
+
+def flow(conn) -> dict:
+    """Per stage: what ran, with which model, how long, and what it produced.
+    `full_ms` is the longest successful run (the one that did the work);
+    later runs are often cache hits (I5)."""
+    one = lambda sql, *a: conn.execute(sql, a).fetchone()[0]  # noqa: E731
+    stages = {}
+    for st in orchestrator.REGISTRY:
+        last = conn.execute("""SELECT status, model, latency_ms, created_at FROM run_log
+                               WHERE stage = ? ORDER BY rowid DESC LIMIT 1""", (st.STAGE,)).fetchone()
+        full = conn.execute("""SELECT model, latency_ms, created_at FROM run_log
+                               WHERE stage = ? AND status IN ('ok', 'partial')
+                               ORDER BY latency_ms DESC LIMIT 1""", (st.STAGE,)).fetchone()
+        stages[st.STAGE] = {
+            "deps": list(st.DEPS), "needs_model": st.NEEDS_MODEL,
+            "last_status": last["status"] if last else None,
+            "last_at": last["created_at"] if last else None,
+            "full_ms": full["latency_ms"] if full else None,
+            "full_model": full["model"] if full else None,
+        }
+    src = dict(conn.execute("""SELECT i.source, COUNT(*) FROM items i JOIN clean_items c
+                               ON c.id = i.id WHERE c.is_duplicate = 0 GROUP BY 1""").fetchall())
+    recs = dict(conn.execute("SELECT status, COUNT(*) FROM recommendations GROUP BY 1").fetchall())
+    n_recs, n_verdicts = sum(recs.values()), one("SELECT COUNT(*) FROM critic_verdicts")
+    return {
+        "stages": stages,
+        "models": {"extract": llm.LOCAL_MODEL, "fallback": llm.FALLBACK_MODELS,
+                   "critic": llm.CRITIC_LOCAL_MODEL, "embedder": config.EMBED_MODEL},
+        "counts": {
+            "sources": src,
+            "cfpb": one("SELECT COUNT(*) FROM public_complaints"),
+            "india_stats": one("SELECT COUNT(DISTINCT period) FROM public_complaint_stats"),
+            "items": one("SELECT COUNT(*) FROM items"),
+            "clean": one("SELECT COUNT(*) FROM clean_items WHERE is_duplicate = 0"),
+            "duplicates": one("SELECT COUNT(*) FROM clean_items WHERE is_duplicate = 1"),
+            "in_scope": one("SELECT COUNT(DISTINCT item_id) FROM pain_points"),
+            "pain_points": one("SELECT COUNT(*) FROM pain_points"),
+            "themes": one("SELECT COUNT(*) FROM themes"),
+            "quotes_checked": one("SELECT COUNT(*) FROM verified_quotes"),
+            "quotes_verified": one("SELECT COALESCE(SUM(verified), 0) FROM verified_quotes"),
+            "flags": one("SELECT COUNT(*) FROM churn_flags"),
+            "flagged_items": one("SELECT COUNT(DISTINCT item_id) FROM churn_flags"),
+            "recommendations": n_recs, "approved": recs.get("approved", 0),
+            "needs_review": recs.get("needs_review", 0),
+            "verdicts": n_verdicts, "revisions": max(0, n_verdicts - n_recs),
+            "dead_letter": one("SELECT COUNT(*) FROM dead_letter"),
+            "dead_letter_open": one("SELECT COUNT(*) FROM dead_letter WHERE resolved = 0"),
+        },
+    }
 
 
 def bundle(conn) -> dict:
@@ -106,6 +159,7 @@ def bundle(conn) -> dict:
         "items": [[r["source"], r["market"]] for r in items],
         "points": points, "item_flags": item_flags,
         "area_descriptions": dict(pack.FEATURE_AREAS),
+        "flow": flow(conn),
     }
 
 
@@ -124,10 +178,13 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, indent=1)
     (out / "bundle.json").write_text(text, encoding="utf-8")
-    html = TEMPLATE.read_text(encoding="utf-8").replace(
-        "/*__BUNDLE__*/null", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
-    (out / "dashboard.html").write_text(html, encoding="utf-8")
-    print(f"wrote {out / 'bundle.json'} and {out / 'dashboard.html'} "
+    embed = lambda d: json.dumps(d, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
+    pages = ((TEMPLATE, "dashboard.html", data),
+             (FLOW_TEMPLATE, "pipeline.html", {"meta": data["meta"], "flow": data["flow"]}))
+    for tpl, name, d in pages:
+        html = tpl.read_text(encoding="utf-8").replace("/*__BUNDLE__*/null", embed(d))
+        (out / name).write_text(html, encoding="utf-8")
+    print(f"wrote {out / 'bundle.json'}, {out / 'dashboard.html'} and {out / 'pipeline.html'} "
           f"({len(data['themes'])} themes, {len(data['recommendations'])} recommendations)")
     return 0
 
